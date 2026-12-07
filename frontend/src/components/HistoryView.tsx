@@ -1,0 +1,305 @@
+import { useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
+import { AppState, DayActivityMetric } from '../types';
+import { buildYearHeatmap } from '../utils/heatmap';
+
+interface HistoryViewProps {
+  state: AppState;
+  onDeleteWorkout: (id: string) => void;
+}
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function describeLevel(level: DayActivityMetric['level']): string {
+  switch (level) {
+    case 4:
+      return 'Peak day (Workout + ≥85% protein/calories + creatine)';
+    case 3:
+      return 'Strong day (Workout + partial diet or creatine)';
+    case 2:
+      return 'Solid day (Workout completed or ≥85% nutrition target)';
+    case 1:
+      return 'Logged check-in (Partial meals, water, or weigh-in)';
+    default:
+      return 'Rest / no activity logged';
+  }
+}
+
+export function HistoryView({ state, onDeleteWorkout }: HistoryViewProps) {
+  const { days, stats } = useMemo(() => buildYearHeatmap(state, 364), [state]);
+  const [selectedDay, setSelectedDay] = useState<DayActivityMetric>(() => days[days.length - 1]);
+  const [expandedWorkoutId, setExpandedWorkoutId] = useState<string | null>(null);
+
+  const monthMarkers = useMemo(() => {
+    const markers: Array<{ label: string; colIndex: number }> = [];
+    let lastMonth = -1;
+    for (let i = 0; i < days.length; i += 7) {
+      const m = new Date(`${days[i].date}T12:00:00`).getMonth();
+      if (m !== lastMonth) {
+        markers.push({ label: MONTH_NAMES[m], colIndex: Math.floor(i / 7) });
+        lastMonth = m;
+      }
+    }
+    return markers;
+  }, [days]);
+
+  const weeklyVolume = useMemo(() => {
+    const buckets: Array<{ label: string; sets: number }> = [];
+    const totalWeeks = 8;
+    const now = new Date();
+    now.setHours(12, 0, 0, 0);
+
+    for (let w = totalWeeks - 1; w >= 0; w--) {
+      const end = new Date(now);
+      end.setDate(now.getDate() - w * 7);
+      const start = new Date(end);
+      start.setDate(end.getDate() - 6);
+      const startIso = start.toISOString().slice(0, 10);
+      const endIso = end.toISOString().slice(0, 10);
+
+      const sets = state.workouts
+        .filter((item) => item.date >= startIso && item.date <= endIso)
+        .reduce((sum, item) => sum + item.totalSets, 0);
+
+      buckets.push({
+        label: startIso.slice(5),
+        sets
+      });
+    }
+    return buckets;
+  }, [state.workouts]);
+
+  const maxWeeklySets = Math.max(20, ...weeklyVolume.map((b) => b.sets));
+
+  return (
+    <section>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Productivity & Training History</h1>
+          <p className="page-desc">
+            Every completed workout, high-protein day, and creatine check-in lights up your 52-week consistency grid. Click any square to inspect that day.
+          </p>
+        </div>
+      </div>
+
+      <div className="kpi-strip">
+        <div className="kpi-box">
+          <div className="kpi-label">Current streak</div>
+          <div className="kpi-number tabular">{stats.currentStreak} days</div>
+        </div>
+        <div className="kpi-box">
+          <div className="kpi-label">Longest streak</div>
+          <div className="kpi-number tabular">{stats.longestStreak} days</div>
+        </div>
+        <div className="kpi-box">
+          <div className="kpi-label">Workouts logged</div>
+          <div className="kpi-number tabular">{stats.totalWorkouts}</div>
+        </div>
+        <div className="kpi-box">
+          <div className="kpi-label">30-day adherence / BW</div>
+          <div className="kpi-number tabular">{stats.consistency30dPct}% ({stats.latestBodyweightKg} kg)</div>
+        </div>
+      </div>
+
+      <div className="panel panel-pad" style={{ marginBottom: 18 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
+          <h2 style={{ fontSize: 17 }}>52-Week Consistency Heatmap</h2>
+          <div className="heatmap-legend">
+            <span>Less</span>
+            {[0, 1, 2, 3, 4].map((lvl) => (
+              <span
+                key={lvl}
+                className={`heat-cell heat-${lvl}`}
+                style={{ display: 'inline-block', cursor: 'default' }}
+                title={describeLevel(lvl as DayActivityMetric['level'])}
+              />
+            ))}
+            <span>More</span>
+          </div>
+        </div>
+
+        <div className="heatmap-wrap">
+          <div style={{ position: 'relative', height: 18, minWidth: Math.ceil(days.length / 7) * 16 }}>
+            {monthMarkers.map((m) => (
+              <span
+                key={`${m.label}-${m.colIndex}`}
+                style={{
+                  position: 'absolute',
+                  left: m.colIndex * 16,
+                  fontSize: 11,
+                  color: 'var(--muted)',
+                  fontWeight: 600
+                }}
+              >
+                {m.label}
+              </span>
+            ))}
+          </div>
+
+          <div className="heatmap-grid" role="grid" aria-label="Yearly productivity heatmap">
+            {days.map((day) => {
+              const isSelected = selectedDay?.date === day.date;
+              return (
+                <button
+                  key={day.date}
+                  type="button"
+                  onClick={() => setSelectedDay(day)}
+                  className={`heat-cell heat-${day.level} ${isSelected ? 'selected' : ''}`}
+                  title={`${day.date}: ${describeLevel(day.level)}`}
+                  aria-label={`${day.date} level ${day.level}`}
+                />
+              );
+            })}
+          </div>
+        </div>
+
+        {selectedDay && (
+          <div
+            style={{
+              marginTop: 14,
+              padding: '12px 14px',
+              border: '1px solid var(--rule)',
+              borderRadius: 8,
+              background: 'var(--paper)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 10
+            }}
+          >
+            <div>
+              <div className="tabular" style={{ fontWeight: 700, fontSize: 14 }}>
+                {selectedDay.date} — {describeLevel(selectedDay.level)}
+              </div>
+              <div className="tabular" style={{ fontSize: 13, color: 'var(--muted)', marginTop: 3 }}>
+                Workouts: {selectedDay.workoutsCount} ({selectedDay.totalSets} sets, {selectedDay.totalVolumeKg} kg volume) | Diet: {selectedDay.calories} kcal, {selectedDay.proteinG}g protein | Water: {(selectedDay.waterMl / 1000).toFixed(2)} L | Creatine: {selectedDay.creatineTaken ? 'Yes' : 'No'}
+                {selectedDay.bodyweightKg ? ` | Bodyweight: ${selectedDay.bodyweightKg} kg` : ''}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="diet-grid">
+        <div className="panel panel-pad">
+          <h2 style={{ fontSize: 17, marginBottom: 12 }}>8-Week Working Sets Trend</h2>
+          <svg
+            viewBox="0 0 420 150"
+            width="100%"
+            height="160"
+            role="img"
+            aria-label="Weekly working sets bar chart"
+          >
+            {weeklyVolume.map((bucket, idx) => {
+              const barH = Math.max(4, Math.round((bucket.sets / maxWeeklySets) * 105));
+              const x = 14 + idx * 50;
+              const y = 120 - barH;
+              return (
+                <g key={bucket.label}>
+                  <rect
+                    x={x}
+                    y={y}
+                    width={32}
+                    height={barH}
+                    rx={4}
+                    fill={bucket.sets > 0 ? '#1D4ED8' : '#E2E6EC'}
+                  />
+                  <text
+                    x={x + 16}
+                    y={y - 5}
+                    textAnchor="middle"
+                    fontSize="10"
+                    fill="#111827"
+                    fontWeight="700"
+                  >
+                    {bucket.sets}
+                  </text>
+                  <text x={x + 16} y={138} textAnchor="middle" fontSize="10" fill="#4B5563">
+                    {bucket.label}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+
+        <div className="panel">
+          <div className="panel-header">
+            <h2 style={{ fontSize: 17 }}>Completed Sessions ({state.workouts.length})</h2>
+          </div>
+
+          {state.workouts.length === 0 ? (
+            <div className="panel-pad" style={{ color: 'var(--muted)', fontSize: 14 }}>
+              No workouts logged yet. Complete a session on the Train tab and it will appear here and light up your heatmap.
+            </div>
+          ) : (
+            <div>
+              {state.workouts.map((w) => {
+                const open = expandedWorkoutId === w.id;
+                return (
+                  <div key={w.id} style={{ borderBottom: '1px solid var(--rule)' }}>
+                    <div
+                      style={{
+                        padding: '12px 16px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: 14.5 }}>
+                          {w.dayTitle} <span className="tabular" style={{ color: 'var(--muted)', fontWeight: 500 }}>({w.date})</span>
+                        </div>
+                        <div className="tabular" style={{ fontSize: 12.5, color: 'var(--muted)' }}>
+                          {w.totalSets} sets | {w.totalReps} reps | {w.totalVolumeKg} kg volume | {Math.round(w.durationSeconds / 60)} min
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => setExpandedWorkoutId(open ? null : w.id)}
+                        >
+                          {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                          <span style={{ marginLeft: 4 }}>{open ? 'Hide' : 'Details'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          aria-label={`Delete ${w.dayTitle} on ${w.date}`}
+                          onClick={() => onDeleteWorkout(w.id)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {open && (
+                      <div style={{ padding: '0 16px 14px', fontSize: 13 }}>
+                        {w.notes && (
+                          <div style={{ marginBottom: 8, color: 'var(--ink)' }}>
+                            <strong>Notes:</strong> {w.notes}
+                          </div>
+                        )}
+                        {w.exercises.map((ex) => (
+                          <div key={ex.exerciseId} style={{ marginTop: 6 }}>
+                            <strong>{ex.name}:</strong>{' '}
+                            <span className="tabular" style={{ color: 'var(--muted)' }}>
+                              {ex.sets.map((s) => `${s.loadKg}kg × ${s.reps}`).join(', ')}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

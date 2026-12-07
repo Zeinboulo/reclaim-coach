@@ -1,0 +1,393 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Check, Clock, ExternalLink, Plus, Timer, Trash2 } from 'lucide-react';
+import { WORKOUT_DAYS } from '../data/program';
+import { ExerciseLog, SetLog, WorkoutDayId, WorkoutLog } from '../types';
+import { getTodayIso } from '../utils/heatmap';
+import { formatTime } from './RestTimer';
+
+interface WorkoutViewProps {
+  hasPullUpBar: boolean;
+  onTogglePullUpBar: (hasBar: boolean) => void;
+  workouts: WorkoutLog[];
+  onSaveWorkout: (log: WorkoutLog) => void;
+  onStartRest: (seconds: number, exerciseName: string) => void;
+}
+
+const DAY_ORDER: WorkoutDayId[] = ['upper-a', 'lower-a', 'upper-b', 'lower-b'];
+
+function getRecommendedDayId(workouts: WorkoutLog[]): WorkoutDayId {
+  if (workouts.length === 0) return 'upper-a';
+  const latest = workouts[0];
+  const idx = DAY_ORDER.indexOf(latest.dayId);
+  return DAY_ORDER[(idx + 1) % DAY_ORDER.length];
+}
+
+export function WorkoutView({
+  hasPullUpBar,
+  onTogglePullUpBar,
+  workouts,
+  onSaveWorkout,
+  onStartRest
+}: WorkoutViewProps) {
+  const recommendedDay = useMemo(() => getRecommendedDayId(workouts), [workouts]);
+  const [selectedDayId, setSelectedDayId] = useState<WorkoutDayId>(recommendedDay);
+  const [sessionNotes, setSessionNotes] = useState('');
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [timerActive, setTimerActive] = useState(false);
+
+  const dayDef = useMemo(
+    () => WORKOUT_DAYS.find((d) => d.id === selectedDayId) ?? WORKOUT_DAYS[0],
+    [selectedDayId]
+  );
+
+  const buildDraftSets = (dayId: WorkoutDayId, usePullUpBar: boolean) => {
+    const def = WORKOUT_DAYS.find((d) => d.id === dayId) ?? WORKOUT_DAYS[0];
+    const priorSession = workouts.find((w) => w.dayId === dayId);
+    const draft: Record<string, SetLog[]> = {};
+
+    for (const ex of def.exercises) {
+      const priorEx = priorSession?.exercises.find((e) => e.exerciseId === ex.id);
+      const minRepGuess = parseInt(ex.repRange, 10) || 10;
+      const defaultLoad = !usePullUpBar && ex.requiresPullUpBar ? 16 : ex.defaultLoadKg;
+
+      draft[ex.id] = Array.from({ length: ex.targetSets }, (_, i) => {
+        const prevSet = priorEx?.sets[i];
+        return {
+          setNumber: i + 1,
+          loadKg: prevSet ? prevSet.loadKg : defaultLoad,
+          reps: prevSet ? prevSet.reps : minRepGuess,
+          completed: false
+        };
+      });
+    }
+    return draft;
+  };
+
+  const [setsByExercise, setSetsByExercise] = useState<Record<string, SetLog[]>>(() =>
+    buildDraftSets(selectedDayId, hasPullUpBar)
+  );
+
+  useEffect(() => {
+    setSetsByExercise(buildDraftSets(selectedDayId, hasPullUpBar));
+    setElapsedSec(0);
+    setTimerActive(false);
+    setSessionNotes('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDayId, hasPullUpBar]);
+
+  useEffect(() => {
+    if (!timerActive) return;
+    const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [timerActive]);
+
+  const completedSetsCount = useMemo(
+    () => Object.values(setsByExercise).flat().filter((s) => s.completed).length,
+    [setsByExercise]
+  );
+
+  const totalTargetSets = useMemo(
+    () => Object.values(setsByExercise).flat().length,
+    [setsByExercise]
+  );
+
+  const updateSetField = (exerciseId: string, setIndex: number, field: 'loadKg' | 'reps', value: number) => {
+    setSetsByExercise((prev) => {
+      const rows = [...(prev[exerciseId] || [])];
+      rows[setIndex] = { ...rows[setIndex], [field]: Math.max(0, value) };
+      return { ...prev, [exerciseId]: rows };
+    });
+  };
+
+  const toggleSetDone = (exerciseId: string, setIndex: number, restSeconds: number, displayName: string) => {
+    if (!timerActive) setTimerActive(true);
+    setSetsByExercise((prev) => {
+      const rows = [...(prev[exerciseId] || [])];
+      const nextDone = !rows[setIndex].completed;
+      rows[setIndex] = { ...rows[setIndex], completed: nextDone };
+      if (nextDone) {
+        onStartRest(restSeconds, displayName);
+      }
+      return { ...prev, [exerciseId]: rows };
+    });
+  };
+
+  const addExtraSet = (exerciseId: string) => {
+    setSetsByExercise((prev) => {
+      const rows = [...(prev[exerciseId] || [])];
+      const last = rows[rows.length - 1] ?? { setNumber: 0, loadKg: 0, reps: 10, completed: false };
+      rows.push({
+        setNumber: rows.length + 1,
+        loadKg: last.loadKg,
+        reps: last.reps,
+        completed: false
+      });
+      return { ...prev, [exerciseId]: rows };
+    });
+  };
+
+  const removeSet = (exerciseId: string, setIndex: number) => {
+    setSetsByExercise((prev) => {
+      const rows = (prev[exerciseId] || []).filter((_, i) => i !== setIndex).map((s, idx) => ({ ...s, setNumber: idx + 1 }));
+      return { ...prev, [exerciseId]: rows };
+    });
+  };
+
+  const handleFinishSession = () => {
+    const exercises: ExerciseLog[] = [];
+    let totalSets = 0;
+    let totalReps = 0;
+    let totalVolumeKg = 0;
+
+    for (const ex of dayDef.exercises) {
+      const useAlt = !hasPullUpBar && ex.requiresPullUpBar && ex.noBarAlternative;
+      const displayName = useAlt ? ex.noBarAlternative!.name : ex.name;
+      const loggedSets = (setsByExercise[ex.id] || []).filter((s) => s.completed);
+      if (loggedSets.length === 0) continue;
+
+      for (const s of loggedSets) {
+        totalSets += 1;
+        totalReps += s.reps;
+        totalVolumeKg += (s.loadKg > 0 ? s.loadKg : 75) * s.reps;
+      }
+      exercises.push({
+        exerciseId: ex.id,
+        name: displayName,
+        sets: loggedSets
+      });
+    }
+
+    if (totalSets === 0) {
+      window.alert('Check off at least one completed set before finishing the session.');
+      return;
+    }
+
+    const log: WorkoutLog = {
+      id: `w-${Date.now()}`,
+      date: getTodayIso(),
+      dayId: dayDef.id,
+      dayTitle: dayDef.title,
+      durationSeconds: elapsedSec || dayDef.estimatedMinutes * 60,
+      totalSets,
+      totalReps,
+      totalVolumeKg: Math.round(totalVolumeKg),
+      notes: sessionNotes.trim(),
+      exercises,
+      createdAt: new Date().toISOString()
+    };
+
+    onSaveWorkout(log);
+    setSetsByExercise(buildDraftSets(selectedDayId, hasPullUpBar));
+    setElapsedSec(0);
+    setTimerActive(false);
+    setSessionNotes('');
+  };
+
+  return (
+    <section>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Home Hypertrophy Split</h1>
+          <p className="page-desc">
+            4-day Upper/Lower program tuned for 2–6 kg dumbbells, a loaded backpack, and a pull-up bar. Checking a set starts the rest timer automatically.
+          </p>
+        </div>
+        <button type="button" className="btn btn-primary" onClick={handleFinishSession}>
+          Finish session ({completedSetsCount}/{totalTargetSets} sets)
+        </button>
+      </div>
+
+      <div className="day-strip" role="tablist" aria-label="Workout split days">
+        {WORKOUT_DAYS.map((day) => {
+          const isActive = day.id === selectedDayId;
+          const isNext = day.id === recommendedDay;
+          return (
+            <button
+              key={day.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className={`day-card ${isActive ? 'active' : ''}`}
+              onClick={() => setSelectedDayId(day.id)}
+            >
+              <div className="day-card-top">
+                <span className="day-card-title">{day.title}</span>
+                {isNext && <span className="day-card-badge">Next up</span>}
+              </div>
+              <div className="day-card-sub">{day.subtitle}</div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="workout-toolbar">
+        <label className="toggle-label">
+          <input
+            type="checkbox"
+            checked={!hasPullUpBar}
+            onChange={(e) => onTogglePullUpBar(!e.target.checked)}
+          />
+          <span>No pull-up bar yet (use backpack & table/doorway alternatives)</span>
+        </label>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="session-clock tabular">
+            <Clock size={15} />
+            <span>{formatTime(elapsedSec)}</span>
+          </div>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setTimerActive((v) => !v)}>
+            {timerActive ? 'Pause clock' : 'Start clock'}
+          </button>
+        </div>
+      </div>
+
+      <div className="exercise-list">
+        {dayDef.exercises.map((ex, idx) => {
+          const useAlt = !hasPullUpBar && ex.requiresPullUpBar && ex.noBarAlternative;
+          const title = useAlt ? ex.noBarAlternative!.name : ex.name;
+          const setupTip = useAlt ? ex.noBarAlternative!.equipmentSetup : ex.equipmentSetup;
+          const videoUrl = useAlt ? ex.noBarAlternative!.videoUrl : ex.videoUrl;
+          const videoCoach = useAlt ? ex.noBarAlternative!.videoCoach : ex.videoCoach;
+          const sets = setsByExercise[ex.id] || [];
+
+          return (
+            <article key={ex.id} className="exercise-card">
+              <div className="exercise-head">
+                <div>
+                  <div className="exercise-name-row">
+                    <span className="exercise-index tabular">{idx + 1}</span>
+                    <h2 className="exercise-title">{title}</h2>
+                    <span className="muscle-tag">{ex.muscleGroup}</span>
+                  </div>
+                  <div className="exercise-meta tabular">
+                    <span>Target: {ex.targetSets} sets × {ex.repRange}</span>
+                    <span>Effort: {ex.rirTarget}</span>
+                    <span>Rest: {ex.restSeconds}s</span>
+                  </div>
+                </div>
+
+                <div className="exercise-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => onStartRest(ex.restSeconds, title)}
+                  >
+                    <Timer size={14} />
+                    <span>Start {ex.restSeconds}s rest</span>
+                  </button>
+                  <a
+                    className="form-link"
+                    href={videoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <ExternalLink size={14} />
+                    <span>Watch form ({videoCoach})</span>
+                  </a>
+                </div>
+              </div>
+
+              <div className="cue-strip">
+                <div>
+                  <strong>Home setup:</strong> {setupTip}
+                </div>
+                <div>
+                  <strong>Progression rule:</strong> {ex.progressionRule}
+                </div>
+              </div>
+
+              <table className="set-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: 64 }}>Set</th>
+                    <th>{ex.loadLabel}</th>
+                    <th>Reps</th>
+                    <th style={{ width: 90 }}>Done</th>
+                    <th style={{ width: 52 }} aria-label="Remove set" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {sets.map((setRow, sIdx) => (
+                    <tr key={setRow.setNumber} className={setRow.completed ? 'set-done' : ''}>
+                      <td className="tabular" style={{ fontWeight: 700 }}>{setRow.setNumber}</td>
+                      <td>
+                        <input
+                          type="number"
+                          step="0.5"
+                          min="0"
+                          className="num-input"
+                          aria-label={`${title} set ${setRow.setNumber} load`}
+                          value={setRow.loadKg}
+                          onChange={(e) => updateSetField(ex.id, sIdx, 'loadKg', Number(e.target.value))}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="number"
+                          step="1"
+                          min="0"
+                          className="num-input"
+                          aria-label={`${title} set ${setRow.setNumber} reps`}
+                          value={setRow.reps}
+                          onChange={(e) => updateSetField(ex.id, sIdx, 'reps', Number(e.target.value))}
+                        />
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className={`check-btn ${setRow.completed ? 'done' : ''}`}
+                          aria-label={`Mark set ${setRow.setNumber} complete`}
+                          onClick={() => toggleSetDone(ex.id, sIdx, ex.restSeconds, title)}
+                        >
+                          <Check size={16} />
+                        </button>
+                      </td>
+                      <td>
+                        {sets.length > 1 && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            aria-label="Delete set"
+                            onClick={() => removeSet(ex.id, sIdx)}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <div style={{ padding: '8px 14px', borderTop: '1px solid var(--rule)' }}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => addExtraSet(ex.id)}>
+                  <Plus size={14} />
+                  <span>Add set</span>
+                </button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      <div className="panel panel-pad" style={{ marginTop: 18 }}>
+        <div className="field">
+          <label htmlFor="session-notes">Session notes (optional — pumps, joint feel, backpack load added)</label>
+          <textarea
+            id="session-notes"
+            className="input"
+            rows={2}
+            placeholder="e.g., Added 2 kg more in backpack for deficit push-ups; pull-up reps up by +2."
+            value={sessionNotes}
+            onChange={(e) => setSessionNotes(e.target.value)}
+          />
+        </div>
+        <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-primary" onClick={handleFinishSession}>
+            Finish session ({completedSetsCount}/{totalTargetSets} sets)
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

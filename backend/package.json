@@ -1,0 +1,19 @@
+{
+  "name": "reclaim-coach-backend",
+  "version": "1.0.0",
+  "description": "REST API backend for Reclaim home hypertrophy coaching & productivity tracker",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test tests/api.test.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "zod": "^3.24.2"
+  }
+}
