@@ -1,11 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, BookOpen, Cloud, Dumbbell, Utensils } from 'lucide-react';
+import type { User } from '@supabase/supabase-js';
 import { DietView } from './components/DietView';
 import { HistoryView } from './components/HistoryView';
 import { RestTimer } from './components/RestTimer';
 import { ScienceView } from './components/ScienceView';
 import { SyncModal } from './components/SyncModal';
 import { WorkoutView } from './components/WorkoutView';
+import {
+  deleteCloudWorkout,
+  fetchCloudState,
+  supabase,
+  syncMergedStateToCloud,
+  upsertDietDay,
+  upsertProfile,
+  upsertWorkout
+} from './lib/supabase';
 import { AppState, DietDay, DietMode, SyncConfig, WorkoutLog } from './types';
 import {
   loadLocalState,
@@ -24,6 +34,10 @@ type TabId = 'train' | 'diet' | 'history' | 'science';
 export function App() {
   const [tab, setTab] = useState<TabId>('train');
   const [state, setState] = useState<AppState>(() => loadLocalState());
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const [user, setUser] = useState<User | null>(null);
   const [syncConfig, setSyncConfig] = useState<SyncConfig>(() => loadSyncConfig());
   const [syncOpen, setSyncOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -41,32 +55,99 @@ export function App() {
     window.setTimeout(() => setToast(null), 3200);
   }, []);
 
-  const persistState = useCallback(
-    async (updater: (prev: AppState) => AppState, cfg: SyncConfig = syncConfig) => {
-      let nextSnapshot!: AppState;
-      setState((prev) => {
-        nextSnapshot = {
-          ...updater(prev),
-          updatedAt: new Date().toISOString()
-        };
-        saveLocalState(nextSnapshot);
-        return nextSnapshot;
-      });
+  const syncWithSupabase = useCallback(
+    async (userId: string, notify = false) => {
+      setSyncing(true);
+      setSyncError(null);
+      try {
+        const remote = await fetchCloudState(userId);
+        const merged = mergeStates(stateRef.current, remote);
+        const stamped: AppState = { ...merged, updatedAt: new Date().toISOString() };
+        setState(stamped);
+        saveLocalState(stamped);
+        await syncMergedStateToCloud(userId, stamped);
+        setSyncConfig((prev) => {
+          const nextCfg = { ...prev, lastSyncedAt: new Date().toISOString() };
+          saveSyncConfig(nextCfg);
+          return nextCfg;
+        });
+        if (notify) showToast('Synced with Supabase cloud.');
+      } catch (err) {
+        setSyncError(err instanceof Error ? err.message : 'Supabase sync failed');
+      } finally {
+        setSyncing(false);
+      }
+    },
+    [showToast]
+  );
 
-      if (cfg.mode === 'gist' && cfg.gistToken) {
+  // Subscribe to Supabase auth session & sync on sign-in
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      const sessionUser = data.session?.user ?? null;
+      setUser(sessionUser);
+      if (sessionUser) {
+        void syncWithSupabase(sessionUser.id, false);
+      }
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextUser = session?.user ?? null;
+      setUser(nextUser);
+      if (nextUser && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+        void syncWithSupabase(nextUser.id, event === 'SIGNED_IN');
+      }
+    });
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, [syncWithSupabase]);
+
+  const persistState = useCallback(
+    async (
+      updater: (prev: AppState) => AppState,
+      cloudOp?: (userId: string, nextState: AppState) => Promise<void>
+    ) => {
+      const nextSnapshot: AppState = {
+        ...updater(stateRef.current),
+        updatedAt: new Date().toISOString()
+      };
+      setState(nextSnapshot);
+      saveLocalState(nextSnapshot);
+
+      if (user && cloudOp) {
         try {
-          const { gistId } = await pushToGist(cfg, nextSnapshot);
-          const updatedCfg: SyncConfig = { ...cfg, gistId, lastSyncedAt: new Date().toISOString() };
+          await cloudOp(user.id, nextSnapshot);
+          setSyncConfig((prev) => {
+            const nextCfg = { ...prev, lastSyncedAt: new Date().toISOString() };
+            saveSyncConfig(nextCfg);
+            return nextCfg;
+          });
+          setSyncError(null);
+        } catch (err) {
+          setSyncError(err instanceof Error ? err.message : 'Cloud write failed');
+        }
+        return;
+      }
+
+      if (syncConfig.mode === 'gist' && syncConfig.gistToken) {
+        try {
+          const { gistId } = await pushToGist(syncConfig, nextSnapshot);
+          const updatedCfg: SyncConfig = { ...syncConfig, gistId, lastSyncedAt: new Date().toISOString() };
           setSyncConfig(updatedCfg);
           saveSyncConfig(updatedCfg);
           setSyncError(null);
         } catch (err) {
           setSyncError(err instanceof Error ? err.message : 'Gist sync failed');
         }
-      } else if (cfg.mode === 'backend' && cfg.backendUrl) {
+      } else if (syncConfig.mode === 'backend' && syncConfig.backendUrl) {
         try {
-          await pushToBackend(cfg, nextSnapshot);
-          const updatedCfg: SyncConfig = { ...cfg, lastSyncedAt: new Date().toISOString() };
+          await pushToBackend(syncConfig, nextSnapshot);
+          const updatedCfg: SyncConfig = { ...syncConfig, lastSyncedAt: new Date().toISOString() };
           setSyncConfig(updatedCfg);
           saveSyncConfig(updatedCfg);
           setSyncError(null);
@@ -75,7 +156,7 @@ export function App() {
         }
       }
     },
-    [syncConfig]
+    [user, syncConfig]
   );
 
   const runManualSync = useCallback(
@@ -92,7 +173,7 @@ export function App() {
       try {
         if (cfg.mode === 'gist') {
           const pulled = await pullFromGist(cfg);
-          const merged = pulled.state ? mergeStates(state, pulled.state) : state;
+          const merged = pulled.state ? mergeStates(stateRef.current, pulled.state) : stateRef.current;
           const stamped: AppState = { ...merged, updatedAt: new Date().toISOString() };
           setState(stamped);
           saveLocalState(stamped);
@@ -103,7 +184,7 @@ export function App() {
           showToast('Synced with Private GitHub Gist.');
         } else if (cfg.mode === 'backend') {
           const remote = await pullFromBackend(cfg);
-          const merged = mergeStates(state, remote);
+          const merged = mergeStates(stateRef.current, remote);
           const saved = await pushToBackend(cfg, merged);
           setState(saved);
           saveLocalState(saved);
@@ -118,12 +199,12 @@ export function App() {
         setSyncing(false);
       }
     },
-    [state, syncConfig, showToast]
+    [syncConfig, showToast]
   );
 
-  // Pull latest cloud state on startup if configured
+  // Pull fallback state on startup if not using Supabase
   useEffect(() => {
-    if (syncConfig.mode !== 'local') {
+    if (!user && syncConfig.mode !== 'local') {
       void runManualSync(syncConfig);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -133,12 +214,7 @@ export function App() {
   useEffect(() => {
     if (!restRunning || restRemaining <= 0) return;
     const id = window.setInterval(() => {
-      setRestRemaining((prev) => {
-        if (prev <= 1) {
-          return 0;
-        }
-        return prev - 1;
-      });
+      setRestRemaining((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(id);
   }, [restRunning, restRemaining]);
@@ -151,60 +227,83 @@ export function App() {
   };
 
   const handleSaveWorkout = (log: WorkoutLog) => {
-    void persistState((prev) => ({
-      ...prev,
-      workouts: [log, ...prev.workouts]
-    }));
+    void persistState(
+      (prev) => ({
+        ...prev,
+        workouts: [log, ...prev.workouts]
+      }),
+      (uid) => upsertWorkout(uid, log)
+    );
     showToast(`${log.dayTitle} saved (${log.totalSets} sets).`);
     setTab('history');
   };
 
   const handleDeleteWorkout = (id: string) => {
-    void persistState((prev) => ({
-      ...prev,
-      workouts: prev.workouts.filter((w) => w.id !== id)
-    }));
+    void persistState(
+      (prev) => ({
+        ...prev,
+        workouts: prev.workouts.filter((w) => w.id !== id)
+      }),
+      (uid) => deleteCloudWorkout(uid, id)
+    );
     showToast('Session removed from history.');
   };
 
   const handleUpdateDietDay = (date: string, nextDay: DietDay) => {
-    void persistState((prev) => ({
-      ...prev,
-      dietDays: {
-        ...prev.dietDays,
-        [date]: nextDay
-      }
-    }));
+    void persistState(
+      (prev) => ({
+        ...prev,
+        dietDays: {
+          ...prev.dietDays,
+          [date]: nextDay
+        }
+      }),
+      (uid) => upsertDietDay(uid, nextDay)
+    );
   };
 
   const handleTogglePullUpBar = (hasBar: boolean) => {
-    void persistState((prev) => ({
-      ...prev,
-      preferences: { ...prev.preferences, hasPullUpBar: hasBar }
-    }));
+    void persistState(
+      (prev) => ({
+        ...prev,
+        preferences: { ...prev.preferences, hasPullUpBar: hasBar }
+      }),
+      (uid, next) => upsertProfile(uid, next.preferences)
+    );
   };
 
   const handleChangeDietMode = (mode: DietMode) => {
-    void persistState((prev) => ({
-      ...prev,
-      preferences: { ...prev.preferences, dietMode: mode }
-    }));
+    void persistState(
+      (prev) => ({
+        ...prev,
+        preferences: { ...prev.preferences, dietMode: mode }
+      }),
+      (uid, next) => upsertProfile(uid, next.preferences)
+    );
   };
 
   const handleToggleSound = () => {
-    void persistState((prev) => ({
-      ...prev,
-      preferences: { ...prev.preferences, soundEnabled: !prev.preferences.soundEnabled }
-    }));
+    void persistState(
+      (prev) => ({
+        ...prev,
+        preferences: { ...prev.preferences, soundEnabled: !prev.preferences.soundEnabled }
+      }),
+      (uid, next) => upsertProfile(uid, next.preferences)
+    );
   };
 
   const handleImportState = (imported: AppState) => {
-    const merged = mergeStates(state, imported);
-    void persistState(() => merged);
+    const merged = mergeStates(stateRef.current, imported);
+    void persistState(
+      () => merged,
+      (uid, next) => syncMergedStateToCloud(uid, next)
+    );
     showToast(`Imported ${imported.workouts.length} workout sessions.`);
   };
 
-  const syncDotClass = syncError ? 'error' : syncing ? 'syncing' : syncConfig.mode === 'local' ? 'local' : '';
+  const isCloudConnected = Boolean(user) || syncConfig.mode !== 'local';
+  const syncDotClass = syncError ? 'error' : syncing ? 'syncing' : !isCloudConnected ? 'local' : '';
+  const syncLabel = user ? 'Cloud synced' : syncConfig.mode !== 'local' ? 'Synced' : 'Sign in to sync';
 
   return (
     <div className="app-shell">
@@ -246,7 +345,7 @@ export function App() {
             <button type="button" className="sync-btn" onClick={() => setSyncOpen(true)}>
               <span className={`sync-dot ${syncDotClass}`} />
               <Cloud size={15} />
-              <span>{syncConfig.mode === 'local' ? 'Backup & Sync' : 'Synced'}</span>
+              <span>{syncLabel}</span>
             </button>
           </div>
         </div>
@@ -297,6 +396,7 @@ export function App() {
 
       <SyncModal
         open={syncOpen}
+        user={user}
         config={syncConfig}
         state={state}
         syncing={syncing}
@@ -307,6 +407,9 @@ export function App() {
           saveSyncConfig(next);
         }}
         onSyncNow={runManualSync}
+        onCloudSyncNow={async () => {
+          if (user) await syncWithSupabase(user.id, true);
+        }}
         onImportState={handleImportState}
       />
 

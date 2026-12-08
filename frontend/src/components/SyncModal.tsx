@@ -1,9 +1,12 @@
 import { useState } from 'react';
-import { Cloud, Download, RefreshCw, Upload, X } from 'lucide-react';
+import { Cloud, Download, LogOut, RefreshCw, Upload, X } from 'lucide-react';
+import type { User } from '@supabase/supabase-js';
+import { supabase } from '../lib/supabase';
 import { AppState, SyncConfig } from '../types';
 
 interface SyncModalProps {
   open: boolean;
+  user: User | null;
   config: SyncConfig;
   state: AppState;
   syncing: boolean;
@@ -11,11 +14,13 @@ interface SyncModalProps {
   onClose: () => void;
   onSaveConfig: (next: SyncConfig) => void;
   onSyncNow: (overrideConfig?: SyncConfig) => Promise<void>;
+  onCloudSyncNow: () => Promise<void>;
   onImportState: (imported: AppState) => void;
 }
 
 export function SyncModal({
   open,
+  user,
   config,
   state,
   syncing,
@@ -23,9 +28,17 @@ export function SyncModal({
   onClose,
   onSaveConfig,
   onSyncNow,
+  onCloudSyncNow,
   onImportState
 }: SyncModalProps) {
   const [draft, setDraft] = useState<SyncConfig>(config);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMessage, setAuthMessage] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   if (!open) return null;
 
@@ -56,6 +69,55 @@ export function SyncModal({
     }
   };
 
+  const handleSupabaseAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || !password) return;
+    setAuthBusy(true);
+    setAuthError(null);
+    setAuthMessage(null);
+    try {
+      if (authMode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password
+        });
+        if (error) throw error;
+        if (!data.session) {
+          setAuthMessage('Account created. Check your email inbox to confirm your address, then sign in.');
+        } else {
+          setAuthMessage('Account created and connected to Supabase cloud sync.');
+        }
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password
+        });
+        if (error) throw error;
+        setAuthMessage('Signed in. Your workout and diet history is now synced.');
+        setPassword('');
+      }
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Authentication failed.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setAuthBusy(true);
+    setAuthError(null);
+    setAuthMessage(null);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      setAuthMessage('Signed out. Local browser history remains preserved on this device.');
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Sign out failed.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const handleConnectAndSync = async (e: React.FormEvent) => {
     e.preventDefault();
     onSaveConfig(draft);
@@ -63,116 +125,213 @@ export function SyncModal({
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="History Backup & Cross-Device Sync">
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Cloud Account & History Backup">
       <div className="modal-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <h2 style={{ fontSize: 20 }}>Preserve & Sync History Anywhere</h2>
+          <h2 style={{ fontSize: 20 }}>Cloud Sync & History Backup</h2>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close sync dialog">
             <X size={18} />
           </button>
         </div>
 
         <p style={{ margin: '0 0 14px', fontSize: 13.5, color: 'var(--muted)' }}>
-          Your workouts, diet logs, and streaks always save immediately on this device. To carry your history seamlessly between phone and laptop, connect a private GitHub Gist (zero server setup) or your own REST backend.
+          Workouts, rest logs, and macros save locally right away. Sign in with your Supabase cloud account to sync your entire training and diet history across phone and desktop automatically.
         </p>
 
-        <form onSubmit={handleConnectAndSync} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div className="field">
-            <label htmlFor="sync-mode">Storage & sync mode</label>
-            <select
-              id="sync-mode"
-              className="input"
-              value={draft.mode}
-              onChange={(e) => setDraft({ ...draft, mode: e.target.value as SyncConfig['mode'] })}
-            >
-              <option value="local">Local browser only (offline-first)</option>
-              <option value="gist">Private GitHub Gist sync (recommended for any device)</option>
-              <option value="backend">Self-hosted REST API backend (/api/v1/state)</option>
-            </select>
+        <div style={{ border: '1px solid var(--rule)', borderRadius: 9, padding: 14, marginBottom: 14, background: 'var(--paper)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>Supabase Cloud Account</div>
+            {user && (
+              <span className="day-card-badge">Connected</span>
+            )}
           </div>
 
-          {draft.mode === 'gist' && (
-            <>
+          {user ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ fontSize: 13.5 }}>
+                Signed in as <strong>{user.email}</strong>
+              </div>
+              {config.lastSyncedAt && (
+                <div className="tabular" style={{ fontSize: 12.5, color: 'var(--muted)' }}>
+                  Last synced: {new Date(config.lastSyncedAt).toLocaleString()}
+                </div>
+              )}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-primary btn-sm" disabled={syncing} onClick={() => void onCloudSyncNow()}>
+                  <RefreshCw size={14} />
+                  <span>{syncing ? 'Syncing...' : 'Sync now'}</span>
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={authBusy} onClick={() => void handleSignOut()}>
+                  <LogOut size={14} />
+                  <span>Sign out</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleSupabaseAuth} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${authMode === 'signin' ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => {
+                    setAuthMode('signin');
+                    setAuthError(null);
+                    setAuthMessage(null);
+                  }}
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${authMode === 'signup' ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => {
+                    setAuthMode('signup');
+                    setAuthError(null);
+                    setAuthMessage(null);
+                  }}
+                >
+                  Create account
+                </button>
+              </div>
+
               <div className="field">
-                <label htmlFor="gist-token">GitHub Personal Access Token (with gist scope)</label>
+                <label htmlFor="supabase-email">Email</label>
                 <input
-                  id="gist-token"
-                  type="password"
+                  id="supabase-email"
+                  type="email"
+                  required
                   className="input"
-                  placeholder="ghp_... or github_pat_..."
-                  value={draft.gistToken || ''}
-                  onChange={(e) => setDraft({ ...draft, gistToken: e.target.value })}
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
+
               <div className="field">
-                <label htmlFor="gist-id">Existing Gist ID (optional — auto-created/detected if blank)</label>
+                <label htmlFor="supabase-password">Password (6+ characters)</label>
                 <input
-                  id="gist-id"
-                  className="input tabular"
-                  placeholder="Leave blank on first setup"
-                  value={draft.gistId || ''}
-                  onChange={(e) => setDraft({ ...draft, gistId: e.target.value })}
+                  id="supabase-password"
+                  type="password"
+                  required
+                  minLength={6}
+                  className="input"
+                  placeholder="Enter password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
-            </>
+
+              <button type="submit" className="btn btn-primary" disabled={authBusy}>
+                <Cloud size={15} />
+                <span>{authBusy ? 'Please wait...' : authMode === 'signup' ? 'Create cloud account' : 'Sign in & sync'}</span>
+              </button>
+            </form>
           )}
 
-          {draft.mode === 'backend' && (
-            <>
-              <div className="field">
-                <label htmlFor="backend-url">Backend API base URL</label>
-                <input
-                  id="backend-url"
-                  className="input"
-                  placeholder="https://your-reclaim-api.onrender.com"
-                  value={draft.backendUrl || ''}
-                  onChange={(e) => setDraft({ ...draft, backendUrl: e.target.value })}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="backend-key">Sync API Key (X-Sync-Key, if enabled)</label>
-                <input
-                  id="backend-key"
-                  type="password"
-                  className="input"
-                  placeholder="Optional secret key"
-                  value={draft.backendKey || ''}
-                  onChange={(e) => setDraft({ ...draft, backendKey: e.target.value })}
-                />
-              </div>
-            </>
-          )}
-
-          {syncError && (
-            <div style={{ padding: '9px 12px', borderRadius: 7, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 13 }}>
-              {syncError}
+          {authMessage && (
+            <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 7, background: '#f0fdf4', color: '#14532d', fontSize: 13 }}>
+              {authMessage}
             </div>
           )}
 
-          {config.lastSyncedAt && (
-            <div className="tabular" style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-              Last synced: {new Date(config.lastSyncedAt).toLocaleString()}
+          {(authError || syncError) && (
+            <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 7, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 13 }}>
+              {authError || syncError}
             </div>
           )}
+        </div>
 
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
-            <button type="submit" className="btn btn-primary" disabled={syncing}>
-              {syncing ? <RefreshCw size={15} /> : <Cloud size={15} />}
-              <span>{draft.mode === 'local' ? 'Save mode' : syncing ? 'Syncing...' : 'Save & sync now'}</span>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleExport}>
+            <Download size={14} />
+            <span>Export JSON backup</span>
+          </button>
+
+          <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
+            <Upload size={14} />
+            <span>Import JSON backup</span>
+            <input type="file" accept="application/json" onChange={handleImport} style={{ display: 'none' }} />
+          </label>
+
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowAdvanced((v) => !v)}>
+            {showAdvanced ? 'Hide advanced sync' : 'Advanced (Gist / Self-hosted API)'}
+          </button>
+        </div>
+
+        {showAdvanced && (
+          <form onSubmit={handleConnectAndSync} style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 12, borderTop: '1px solid var(--rule)' }}>
+            <div className="field">
+              <label htmlFor="sync-mode">Fallback sync mode (when signed out of Supabase)</label>
+              <select
+                id="sync-mode"
+                className="input"
+                value={draft.mode}
+                onChange={(e) => setDraft({ ...draft, mode: e.target.value as SyncConfig['mode'] })}
+              >
+                <option value="local">Local browser only (offline-first)</option>
+                <option value="gist">Private GitHub Gist sync</option>
+                <option value="backend">Self-hosted REST API backend (/api/v1/state)</option>
+              </select>
+            </div>
+
+            {draft.mode === 'gist' && (
+              <>
+                <div className="field">
+                  <label htmlFor="gist-token">GitHub Personal Access Token (with gist scope)</label>
+                  <input
+                    id="gist-token"
+                    type="password"
+                    className="input"
+                    placeholder="ghp_... or github_pat_..."
+                    value={draft.gistToken || ''}
+                    onChange={(e) => setDraft({ ...draft, gistToken: e.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="gist-id">Existing Gist ID (optional)</label>
+                  <input
+                    id="gist-id"
+                    className="input tabular"
+                    placeholder="Leave blank on first setup"
+                    value={draft.gistId || ''}
+                    onChange={(e) => setDraft({ ...draft, gistId: e.target.value })}
+                  />
+                </div>
+              </>
+            )}
+
+            {draft.mode === 'backend' && (
+              <>
+                <div className="field">
+                  <label htmlFor="backend-url">Backend API base URL</label>
+                  <input
+                    id="backend-url"
+                    className="input"
+                    placeholder="https://your-reclaim-api.onrender.com"
+                    value={draft.backendUrl || ''}
+                    onChange={(e) => setDraft({ ...draft, backendUrl: e.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="backend-key">Sync API Key (X-Sync-Key, if enabled)</label>
+                  <input
+                    id="backend-key"
+                    type="password"
+                    className="input"
+                    placeholder="Optional secret key"
+                    value={draft.backendKey || ''}
+                    onChange={(e) => setDraft({ ...draft, backendKey: e.target.value })}
+                  />
+                </div>
+              </>
+            )}
+
+            <button type="submit" className="btn btn-secondary btn-sm" disabled={syncing}>
+              <Cloud size={14} />
+              <span>Save fallback sync</span>
             </button>
-
-            <button type="button" className="btn btn-secondary" onClick={handleExport}>
-              <Download size={15} />
-              <span>Export JSON backup</span>
-            </button>
-
-            <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>
-              <Upload size={15} />
-              <span>Import backup</span>
-              <input type="file" accept="application/json" onChange={handleImport} style={{ display: 'none' }} />
-            </label>
-          </div>
-        </form>
+          </form>
+        )}
       </div>
     </div>
   );
