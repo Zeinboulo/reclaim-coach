@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Clock, ExternalLink, Plus, Timer, Trash2 } from 'lucide-react';
+import { EIGHT_WEEK_ROADMAP } from '../data/science';
 import { WORKOUT_DAYS } from '../data/program';
 import { ExerciseLog, SetLog, WorkoutDayId, WorkoutLog } from '../types';
 import { getTodayIso } from '../utils/heatmap';
@@ -34,6 +35,7 @@ export function WorkoutView({
   const [sessionNotes, setSessionNotes] = useState('');
   const [elapsedSec, setElapsedSec] = useState(0);
   const [timerActive, setTimerActive] = useState(false);
+  const [showRoadmap, setShowRoadmap] = useState(false);
 
   const dayDef = useMemo(
     () => WORKOUT_DAYS.find((d) => d.id === selectedDayId) ?? WORKOUT_DAYS[0],
@@ -238,7 +240,35 @@ export function WorkoutView({
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setTimerActive((v) => !v)}>
             {timerActive ? 'Pause clock' : 'Start clock'}
           </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowRoadmap((v) => !v)}>
+            {showRoadmap ? 'Hide 8-week roadmap' : '8-week roadmap'}
+          </button>
         </div>
+      </div>
+
+      <div
+        style={{
+          padding: '10px 16px',
+          background: 'var(--cobalt-soft)',
+          border: '1px solid #bfdbfe',
+          borderRadius: 9,
+          marginBottom: 16,
+          fontSize: 13.5,
+          color: 'var(--ink)'
+        }}
+      >
+        <strong>Intensity rule:</strong> On your first 2 sets of an exercise, stop 1–2 reps before failure (form stays crisp). On your final set, push to technical failure (cannot complete another clean rep).
+
+        {showRoadmap && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginTop: 10 }}>
+            {EIGHT_WEEK_ROADMAP.map((item) => (
+              <div key={item.phase} style={{ background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 7, padding: '8px 10px', fontSize: 12.5 }}>
+                <div style={{ fontWeight: 700 }}>{item.phase}</div>
+                <div style={{ color: 'var(--muted)', marginTop: 2 }}>{item.focus}</div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="exercise-list">
@@ -386,7 +416,35 @@ export function WorkoutView({
           <button type="button" className="btn btn-primary" onClick={handleFinishSession}>
             Finish session ({completedSetsCount}/{totalTargetSets} sets)
           </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowRoadmap((v) => !v)}>
+            {showRoadmap ? 'Hide 8-week roadmap' : '8-week roadmap'}
+          </button>
         </div>
+      </div>
+
+      <div
+        style={{
+          padding: '10px 16px',
+          background: 'var(--cobalt-soft)',
+          border: '1px solid #bfdbfe',
+          borderRadius: 9,
+          marginBottom: 16,
+          fontSize: 13.5,
+          color: 'var(--ink)'
+        }}
+      >
+        <strong>Intensity rule:</strong> On your first 2 sets of an exercise, stop 1–2 reps before failure (form stays crisp). On your final set, push to technical failure (cannot complete another clean rep).
+
+        {showRoadmap && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginTop: 10 }}>
+            {EIGHT_WEEK_ROADMAP.map((item) => (
+              <div key={item.phase} style={{ background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 7, padding: '8px 10px', fontSize: 12.5 }}>
+                <div style={{ fontWeight: 700 }}>{item.phase}</div>
+                <div style={{ color: 'var(--muted)', marginTop: 2 }}>{item.focus}</div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
