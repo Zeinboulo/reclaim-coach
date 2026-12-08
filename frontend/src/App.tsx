@@ -16,7 +16,7 @@ import {
   upsertProfile,
   upsertWorkout
 } from './lib/supabase';
-import { AppState, DietDay, DietMode, SyncConfig, WorkoutLog } from './types';
+import { AppState, DietDay, DietMode, MacroTargets, SyncConfig, WorkoutLog } from './types';
 import {
   loadLocalState,
   loadSyncConfig,
@@ -282,6 +282,17 @@ export function App() {
     );
   };
 
+  const handleSaveCustomTargets = (customTargets: MacroTargets | undefined) => {
+    void persistState(
+      (prev) => ({
+        ...prev,
+        preferences: { ...prev.preferences, customTargets }
+      }),
+      (uid, next) => upsertProfile(uid, next.preferences)
+    );
+    showToast(customTargets ? 'Custom macro targets saved.' : 'Reset to preset macro targets.');
+  };
+
   const handleToggleSound = () => {
     void persistState(
       (prev) => ({
@@ -366,7 +377,9 @@ export function App() {
           <DietView
             dietDays={state.dietDays}
             defaultMode={state.preferences.dietMode}
+            customTargets={state.preferences.customTargets}
             onChangeDefaultMode={handleChangeDietMode}
+            onSaveCustomTargets={handleSaveCustomTargets}
             onUpdateDietDay={handleUpdateDietDay}
           />
         )}

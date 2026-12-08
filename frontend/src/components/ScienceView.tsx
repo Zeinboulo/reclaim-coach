@@ -1,6 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { WEEKLY_SPLIT_SCHEDULE } from '../data/program';
-import { SCIENCE_CITATIONS } from '../data/science';
+import { EIGHT_WEEK_ROADMAP, SCIENCE_CITATIONS } from '../data/science';
 
 export function ScienceView() {
   return (
@@ -15,9 +15,9 @@ export function ScienceView() {
       </div>
 
       <div className="panel panel-pad" style={{ marginBottom: 18 }}>
-        <h2 style={{ fontSize: 18, marginBottom: 8 }}>Your 7-Day Weekly Rhythm & Muscle Memory Timeline</h2>
+        <h2 style={{ fontSize: 18, marginBottom: 8 }}>Your 7-Day Weekly Rhythm</h2>
         <p style={{ margin: '0 0 14px', color: 'var(--muted)', fontSize: 14 }}>
-          Four months off after having a lean, vascular athletic build does not erase your myonuclei or epigenetic muscle memory. Expect rapid neurological strength return in Weeks 1–2, visible chest/shoulder/arm fullness in Weeks 3–5, and near-baseline size by Weeks 6–8.
+          Four months off after having a lean, vascular athletic build does not erase your myonuclei or epigenetic muscle memory. Expect rapid neurological strength return in Weeks 1–2, visible chest/shoulder/arm fullness in Weeks 3–5, and most lost size back in Weeks 6–10.
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8 }}>
           {WEEKLY_SPLIT_SCHEDULE.map((slot) => (
@@ -38,7 +38,19 @@ export function ScienceView() {
       </div>
 
       <div className="panel panel-pad" style={{ marginBottom: 18 }}>
-        <h2 style={{ fontSize: 18, marginBottom: 8 }}>How to Overload Limited Home Weights (6 kg/hand + Backpack)</h2>
+        <h2 style={{ fontSize: 18, marginBottom: 10 }}>8-Week Progression Roadmap</h2>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 14, fontSize: 13.5 }}>
+          {EIGHT_WEEK_ROADMAP.map((stage) => (
+            <div key={stage.phase} style={{ padding: '10px 12px', border: '1px solid var(--rule)', borderRadius: 8, background: 'var(--paper)' }}>
+              <strong>{stage.phase}</strong>
+              <p style={{ margin: '4px 0 0', color: 'var(--muted)' }}>{stage.focus}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="panel panel-pad" style={{ marginBottom: 18 }}>
+        <h2 style={{ fontSize: 18, marginBottom: 8 }}>How to Overload Limited Home Weights (2–6 kg + Backpack)</h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14, fontSize: 13.5 }}>
           <div>
             <strong>1. Single-limb leverage first</strong>
@@ -49,13 +61,13 @@ export function ScienceView() {
           <div>
             <strong>2. Backpack progressive loading</strong>
             <p style={{ margin: '4px 0 0', color: 'var(--muted)' }}>
-              Pack your 2 kg plates + full 1.5 L water bottles or heavy books tightly with a towel cushion to scale push-ups, rows, pull-ups, and split squats from 6 kg up to 24+ kg.
+              Pack your 2 kg dumbbells, filled 1.5 L water bottles, or heavy books tightly with a towel cushion to scale push-ups, rows, pull-ups, and split squats from 5 kg up to 20+ kg.
             </p>
           </div>
           <div>
             <strong>3. Deep stretch + slow eccentrics</strong>
             <p style={{ margin: '4px 0 0', color: 'var(--muted)' }}>
-              Push-ups on books (deficit), overhead triceps extensions, and 3-second lowering phases make 6 kg lateral raises and curls brutally effective near failure (0–2 RIR).
+              Push-ups on books (deficit), overhead triceps extensions, and 3-second lowering phases make light dumbbells brutally effective near failure (0–2 RIR).
             </p>
           </div>
         </div>

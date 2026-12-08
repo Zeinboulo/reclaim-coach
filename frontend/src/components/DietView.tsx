@@ -1,20 +1,24 @@
-import { useState } from 'react';
-import { Check, Droplets, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import { createDefaultMeals, DIET_TARGETS, SUPPLEMENT_PROTOCOL } from '../data/diet';
-import { DietDay, DietMode, MealEntry } from '../types';
+import { useMemo, useState } from 'react';
+import { Calculator, Check, Droplets, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { createDefaultMeals, DIET_TARGETS, EGYPT_BUDGET_SWAPS, SUPPLEMENT_PROTOCOL } from '../data/diet';
+import { DietDay, DietMode, MacroTargets, MealEntry } from '../types';
 import { getMacroTotals, getTodayIso } from '../utils/heatmap';
 
 interface DietViewProps {
   dietDays: Record<string, DietDay>;
   defaultMode: DietMode;
+  customTargets?: MacroTargets;
   onChangeDefaultMode: (mode: DietMode) => void;
+  onSaveCustomTargets: (targets: MacroTargets | undefined) => void;
   onUpdateDietDay: (date: string, nextDay: DietDay) => void;
 }
 
 export function DietView({
   dietDays,
   defaultMode,
+  customTargets,
   onChangeDefaultMode,
+  onSaveCustomTargets,
   onUpdateDietDay
 }: DietViewProps) {
   const [selectedDate, setSelectedDate] = useState<string>(getTodayIso());
@@ -23,6 +27,23 @@ export function DietView({
   const [customProtein, setCustomProtein] = useState('25');
   const [customCarbs, setCustomCarbs] = useState('40');
   const [customFat, setCustomFat] = useState('10');
+
+  // Personal Mifflin-St Jeor Calculator state
+  const [calcWeight, setCalcWeight] = useState(75);
+  const [calcHeight, setCalcHeight] = useState(178);
+  const [calcAge, setCalcAge] = useState(23);
+  const [calcActivity, setCalcActivity] = useState(1.55);
+  const [calcSurplus, setCalcSurplus] = useState(250);
+
+  const calculatedTargets = useMemo<MacroTargets>(() => {
+    const bmr = 10 * calcWeight + 6.25 * calcHeight - 5 * calcAge + 5;
+    const tdee = Math.round(bmr * calcActivity);
+    const calories = Math.round((tdee + calcSurplus) / 10) * 10;
+    const proteinG = Math.round(calcWeight * 2.0);
+    const fatG = Math.round(calcWeight * 1.0);
+    const carbsG = Math.max(80, Math.round((calories - proteinG * 4 - fatG * 9) / 4));
+    return { calories, proteinG, carbsG, fatG };
+  }, [calcWeight, calcHeight, calcAge, calcActivity, calcSurplus]);
 
   const currentDay: DietDay = dietDays[selectedDate] ?? {
     date: selectedDate,
@@ -33,7 +54,7 @@ export function DietView({
     bodyweightKg: null
   };
 
-  const targets = DIET_TARGETS[currentDay.mode].targets;
+  const targets = customTargets ?? DIET_TARGETS[currentDay.mode].targets;
   const totals = getMacroTotals(currentDay);
 
   const commit = (updated: DietDay) => {
@@ -56,6 +77,7 @@ export function DietView({
 
   const switchMode = (mode: DietMode) => {
     onChangeDefaultMode(mode);
+    onSaveCustomTargets(undefined);
     const anyEaten = currentDay.meals.some((m) => m.eaten);
     commit({
       ...currentDay,
@@ -96,9 +118,9 @@ export function DietView({
     <section>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Nutrition & Recovery Log</h1>
+          <h1 className="page-title">Affordable Egyptian Diet & Recovery Log</h1>
           <p className="page-desc">
-            Calibrated for 178 cm, 75 kg, age 23: hit 150 g protein daily (~2.0 g/kg) in a clean +250 kcal lean surplus to regain lost tissue without excess fat.
+            Built around budget-friendly Egyptian staples (qareesh cheese, eggs, chicken pané cut, ful, lentils, tuna, peanuts, baladi bread, and rice) to hit 150 g protein and fuel rapid muscle regain.
           </p>
         </div>
 
@@ -122,14 +144,18 @@ export function DietView({
             <button
               key={mode}
               type="button"
-              className={`btn btn-sm ${currentDay.mode === mode ? 'btn-primary' : 'btn-secondary'}`}
+              className={`btn btn-sm ${!customTargets && currentDay.mode === mode ? 'btn-primary' : 'btn-secondary'}`}
               onClick={() => switchMode(mode)}
             >
               {DIET_TARGETS[mode].label}
             </button>
           ))}
         </div>
-        <div style={{ fontSize: 13, color: 'var(--muted)' }}>{DIET_TARGETS[currentDay.mode].summary}</div>
+        <div style={{ fontSize: 13, color: 'var(--muted)' }}>
+          {customTargets
+            ? `Custom target active: ${customTargets.calories} kcal, ${customTargets.proteinG}g protein, ${customTargets.carbsG}g carbs, ${customTargets.fatG}g fat`
+            : DIET_TARGETS[currentDay.mode].summary}
+        </div>
       </div>
 
       <div className="diet-grid">
@@ -181,7 +207,7 @@ export function DietView({
 
           <div className="panel">
             <div className="panel-header">
-              <h2 style={{ fontSize: 17 }}>Daily Meal Plan</h2>
+              <h2 style={{ fontSize: 17 }}>Daily Egyptian Meal Plan</h2>
               <button type="button" className="btn btn-secondary btn-sm" onClick={resetTemplateMeals}>
                 <RotateCcw size={13} />
                 <span>Reset template meals</span>
@@ -223,6 +249,24 @@ export function DietView({
               ))}
             </div>
           </div>
+
+          <div className="panel panel-pad">
+            <h2 style={{ fontSize: 17, marginBottom: 10 }}>Affordable Egyptian Protein & Carb Swaps</h2>
+            <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--muted)' }}>
+              Mix and match any of these budget-friendly local foods to hit 150 g protein without needing expensive supplements or imported groceries.
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {EGYPT_BUDGET_SWAPS.map((item) => (
+                <div key={item.food} style={{ borderBottom: '1px solid var(--rule)', paddingBottom: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: 13.5 }}>{item.food} ({item.serving})</strong>
+                    <span className="tabular" style={{ fontSize: 12.5, fontWeight: 700, color: '#16a34a' }}>{item.proteinG}</span>
+                  </div>
+                  <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>{item.budgetTip}</div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -236,7 +280,7 @@ export function DietView({
                   checked={currentDay.creatineTaken}
                   onChange={(e) => commit({ ...currentDay, creatineTaken: e.target.checked })}
                 />
-                <span>5 g Creatine Monohydrate taken today</span>
+                <span>5 g Creatine Monohydrate taken today (optional)</span>
               </label>
 
               <div style={{ padding: '12px', border: '1px solid var(--rule)', borderRadius: 8 }}>
@@ -277,7 +321,7 @@ export function DietView({
               </div>
 
               <div className="field">
-                <label htmlFor="bw-input">Morning bodyweight (kg, fasted)</label>
+                <label htmlFor="bw-input">Morning bodyweight (kg, fasted — aim +0.2–0.35 kg/wk)</label>
                 <input
                   id="bw-input"
                   type="number"
@@ -296,6 +340,73 @@ export function DietView({
             </div>
           </div>
 
+          <div className="panel panel-pad">
+            <h2 style={{ fontSize: 17, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 7 }}>
+              <Calculator size={16} /> Personal Calorie & Macro Calculator
+            </h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+              <div className="field">
+                <label htmlFor="calc-wt">Weight (kg)</label>
+                <input id="calc-wt" type="number" className="input tabular" value={calcWeight} onChange={(e) => setCalcWeight(Number(e.target.value) || 75)} />
+              </div>
+              <div className="field">
+                <label htmlFor="calc-ht">Height (cm)</label>
+                <input id="calc-ht" type="number" className="input tabular" value={calcHeight} onChange={(e) => setCalcHeight(Number(e.target.value) || 178)} />
+              </div>
+              <div className="field">
+                <label htmlFor="calc-age">Age</label>
+                <input id="calc-age" type="number" className="input tabular" value={calcAge} onChange={(e) => setCalcAge(Number(e.target.value) || 23)} />
+              </div>
+              <div className="field">
+                <label htmlFor="calc-act">Activity level</label>
+                <select id="calc-act" className="input" value={calcActivity} onChange={(e) => setCalcActivity(Number(e.target.value))}>
+                  <option value={1.375}>Light (1.375)</option>
+                  <option value={1.55}>Active / 4x lift (1.55)</option>
+                  <option value={1.725}>Very Active (1.725)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="field" style={{ marginTop: 10 }}>
+              <label htmlFor="calc-surplus" className="tabular">Daily surplus: +{calcSurplus} kcal (0 = maintenance, +350 = lean regain)</label>
+              <input
+                id="calc-surplus"
+                type="range"
+                min={0}
+                max={450}
+                step={50}
+                value={calcSurplus}
+                onChange={(e) => setCalcSurplus(Number(e.target.value))}
+              />
+            </div>
+
+            <div
+              className="tabular"
+              style={{
+                marginTop: 10,
+                padding: '9px 11px',
+                borderRadius: 7,
+                background: 'var(--paper)',
+                border: '1px solid var(--rule)',
+                fontSize: 13,
+                fontWeight: 600
+              }}
+            >
+              Result: {calculatedTargets.calories} kcal | {calculatedTargets.proteinG}g P | {calculatedTargets.carbsG}g C | {calculatedTargets.fatG}g F
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => onSaveCustomTargets(calculatedTargets)}>
+                Apply calculated targets
+              </button>
+              {customTargets && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => onSaveCustomTargets(undefined)}>
+                  Reset to preset
+                </button>
+              )}
+            </div>
+          </div>
+
           <form className="panel panel-pad" onSubmit={handleAddMeal}>
             <h2 style={{ fontSize: 17, marginBottom: 12 }}>Log Extra Food or Snack</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -304,7 +415,7 @@ export function DietView({
                 <input
                   id="food-name"
                   className="input"
-                  placeholder="e.g., 2 boiled eggs + toast"
+                  placeholder="e.g., 2 boiled eggs + 1 baladi bread"
                   value={customName}
                   onChange={(e) => setCustomName(e.target.value)}
                 />
@@ -335,7 +446,7 @@ export function DietView({
           </form>
 
           <div className="panel panel-pad">
-            <h2 style={{ fontSize: 17, marginBottom: 10 }}>Evidence-Based Supplement & Recovery Protocol</h2>
+            <h2 style={{ fontSize: 17, marginBottom: 10 }}>Recovery & Supplement Non-Negotiables</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {SUPPLEMENT_PROTOCOL.map((item) => (
                 <div key={item.name} style={{ borderBottom: '1px solid var(--rule)', paddingBottom: 8 }}>
