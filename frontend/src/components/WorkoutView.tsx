@@ -93,6 +93,20 @@ export function WorkoutView({
     [setsByExercise]
   );
 
+  const liveVolumeKg = useMemo(() => {
+    let total = 0;
+    for (const sets of Object.values(setsByExercise)) {
+      for (const s of sets) {
+        if (s.completed) {
+          total += (s.loadKg > 0 ? s.loadKg : 75) * s.reps;
+        }
+      }
+    }
+    return Math.round(total);
+  }, [setsByExercise]);
+
+  const sessionProgressRatio = totalTargetSets > 0 ? completedSetsCount / totalTargetSets : 0;
+
   const updateSetField = (exerciseId: string, setIndex: number, field: 'loadKg' | 'reps', value: number) => {
     setSetsByExercise((prev) => {
       const rows = [...(prev[exerciseId] || [])];
@@ -222,6 +236,16 @@ export function WorkoutView({
         })}
       </div>
 
+      <div className="session-progress-bar">
+        <div className="session-progress-meta tabular">
+          <span>Session progress: {completedSetsCount} / {totalTargetSets} sets completed</span>
+          <span>Live volume: {liveVolumeKg.toLocaleString()} kg</span>
+        </div>
+        <div className="progress-track">
+          <div className="progress-fill protein" style={{ transform: `scaleX(${sessionProgressRatio})` }} />
+        </div>
+      </div>
+
       <div className="workout-toolbar">
         <label className="toggle-label">
           <input
@@ -247,15 +271,7 @@ export function WorkoutView({
       </div>
 
       <div
-        style={{
-          padding: '10px 16px',
-          background: 'var(--cobalt-soft)',
-          border: '1px solid #bfdbfe',
-          borderRadius: 9,
-          marginBottom: 16,
-          fontSize: 13.5,
-          color: 'var(--ink)'
-        }}
+        className="intensity-banner"
       >
         <strong>Intensity rule:</strong> On your first 2 sets of an exercise, stop 1–2 reps before failure (form stays crisp). On your final set, push to technical failure (cannot complete another clean rep).
 
@@ -279,15 +295,20 @@ export function WorkoutView({
           const videoUrl = useAlt ? ex.noBarAlternative!.videoUrl : ex.videoUrl;
           const videoCoach = useAlt ? ex.noBarAlternative!.videoCoach : ex.videoCoach;
           const sets = setsByExercise[ex.id] || [];
+          const exDoneCount = sets.filter((s) => s.completed).length;
+          const allExDone = sets.length > 0 && exDoneCount === sets.length;
 
           return (
-            <article key={ex.id} className="exercise-card">
+            <article key={ex.id} className={`exercise-card ${allExDone ? 'is-complete' : ''}`}>
               <div className="exercise-head">
                 <div>
                   <div className="exercise-name-row">
                     <span className="exercise-index tabular">{idx + 1}</span>
                     <h2 className="exercise-title">{title}</h2>
                     <span className="muscle-tag">{ex.muscleGroup}</span>
+                    <span className={`exercise-done-pill tabular ${allExDone ? 'all-done' : ''}`}>
+                      {exDoneCount}/{sets.length} sets
+                    </span>
                   </div>
                   <div className="exercise-meta tabular">
                     <span>Target: {ex.targetSets} sets × {ex.repRange}</span>
@@ -352,15 +373,33 @@ export function WorkoutView({
                         />
                       </td>
                       <td>
-                        <input
-                          type="number"
-                          step="1"
-                          min="0"
-                          className="num-input"
-                          aria-label={`${title} set ${setRow.setNumber} reps`}
-                          value={setRow.reps}
-                          onChange={(e) => updateSetField(ex.id, sIdx, 'reps', Number(e.target.value))}
-                        />
+                        <div className="rep-stepper">
+                          <button
+                            type="button"
+                            className="step-btn"
+                            aria-label={`Decrease ${title} set ${setRow.setNumber} reps`}
+                            onClick={() => updateSetField(ex.id, sIdx, 'reps', Math.max(0, setRow.reps - 1))}
+                          >
+                            -
+                          </button>
+                          <input
+                            type="number"
+                            step="1"
+                            min="0"
+                            className="num-input"
+                            aria-label={`${title} set ${setRow.setNumber} reps`}
+                            value={setRow.reps}
+                            onChange={(e) => updateSetField(ex.id, sIdx, 'reps', Number(e.target.value))}
+                          />
+                          <button
+                            type="button"
+                            className="step-btn"
+                            aria-label={`Increase ${title} set ${setRow.setNumber} reps`}
+                            onClick={() => updateSetField(ex.id, sIdx, 'reps', setRow.reps + 1)}
+                          >
+                            +
+                          </button>
+                        </div>
                       </td>
                       <td>
                         <button
@@ -423,15 +462,7 @@ export function WorkoutView({
       </div>
 
       <div
-        style={{
-          padding: '10px 16px',
-          background: 'var(--cobalt-soft)',
-          border: '1px solid #bfdbfe',
-          borderRadius: 9,
-          marginBottom: 16,
-          fontSize: 13.5,
-          color: 'var(--ink)'
-        }}
+        className="intensity-banner"
       >
         <strong>Intensity rule:</strong> On your first 2 sets of an exercise, stop 1–2 reps before failure (form stays crisp). On your final set, push to technical failure (cannot complete another clean rep).
 

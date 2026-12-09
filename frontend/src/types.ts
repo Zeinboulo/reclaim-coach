@@ -2,6 +2,8 @@ export type WorkoutDayId = 'upper-a' | 'lower-a' | 'upper-b' | 'lower-b';
 
 export type DietMode = 'regain' | 'recomp';
 
+export type ThemeMode = 'classic' | 'christmas';
+
 export interface ExerciseDefinition {
   id: string;
   name: string;
@@ -91,6 +93,7 @@ export interface UserPreferences {
   hasPullUpBar: boolean;
   dietMode: DietMode;
   soundEnabled: boolean;
+  theme?: ThemeMode;
   customTargets?: MacroTargets;
 }
 

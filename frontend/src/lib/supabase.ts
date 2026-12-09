@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { AppState, DietDay, DietMode, ExerciseLog, MealEntry, UserPreferences, WorkoutDayId, WorkoutLog } from '../types';
+import { AppState, DietDay, DietMode, ExerciseLog, MealEntry, ThemeMode, UserPreferences, WorkoutDayId, WorkoutLog } from '../types';
 import { createInitialState } from '../utils/storage';
 
 const SUPABASE_URL =
@@ -20,6 +20,7 @@ interface ProfileRow {
   has_pull_up_bar: boolean;
   diet_mode: DietMode;
   sound_enabled: boolean;
+  theme?: ThemeMode;
   custom_targets: UserPreferences['customTargets'] | null;
   updated_at: string;
 }
@@ -113,6 +114,7 @@ export async function fetchCloudState(userId: string): Promise<AppState> {
           hasPullUpBar: profile.has_pull_up_bar,
           dietMode: profile.diet_mode,
           soundEnabled: profile.sound_enabled,
+          theme: profile.theme ?? 'christmas',
           ...(profile.custom_targets ? { customTargets: profile.custom_targets } : {})
         }
       : base.preferences,
@@ -128,6 +130,7 @@ export async function upsertProfile(userId: string, prefs: UserPreferences): Pro
       has_pull_up_bar: prefs.hasPullUpBar,
       diet_mode: prefs.dietMode,
       sound_enabled: prefs.soundEnabled,
+      theme: prefs.theme ?? 'christmas',
       custom_targets: prefs.customTargets ?? null,
       updated_at: new Date().toISOString()
     },

@@ -23,10 +23,12 @@ export function formatTime(seconds: number): string {
 
 export function playCompletionChime(): void {
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
-    const notes = [587.33, 880]; // D5 -> A5 crisp coaching chime
+    const notes = [587.33, 880];
     notes.forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -77,18 +79,44 @@ export function RestTimer({
     };
   }, [running, remainingSeconds]);
 
-  const progressRatio = totalSeconds > 0 ? Math.min(1, Math.max(0, (totalSeconds - remainingSeconds) / totalSeconds)) : 0;
+  const progressRatio =
+    totalSeconds > 0 ? Math.min(1, Math.max(0, (totalSeconds - remainingSeconds) / totalSeconds)) : 0;
   const active = running || remainingSeconds > 0;
   const isComplete = running && remainingSeconds === 0;
+
+  const radius = 16;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - progressRatio);
 
   return (
     <aside className={`rest-dock ${isComplete ? 'is-complete' : ''}`} aria-label="Rest timer">
       <div className="rest-dock-top">
-        <div>
-          <div className="rest-label">
-            {active ? (remainingSeconds === 0 ? 'Rest complete — next set ready' : `Rest timer (${exerciseName})`) : 'Quick rest timer'}
+        <div className="rest-readout">
+          <svg className="rest-ring" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="20" cy="20" r={radius} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="3.5" />
+            <circle
+              className="rest-ring-circle"
+              cx="20"
+              cy="20"
+              r={radius}
+              fill="none"
+              stroke="#4ade80"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={active ? dashOffset : circumference}
+            />
+          </svg>
+          <div>
+            <div className="rest-label">
+              {active
+                ? remainingSeconds === 0
+                  ? 'Rest complete — next set ready'
+                  : `Rest timer (${exerciseName})`
+                : 'Quick rest timer'}
+            </div>
+            <div className="rest-time tabular">{formatTime(remainingSeconds)}</div>
           </div>
-          <div className="rest-time tabular">{formatTime(remainingSeconds)}</div>
         </div>
 
         <div className="rest-controls">
@@ -104,7 +132,12 @@ export function RestTimer({
               <button type="button" className="rest-btn" onClick={() => onAdjust(15)}>
                 +15s
               </button>
-              <button type="button" className="rest-btn" onClick={() => onStartPreset(totalSeconds || 90, exerciseName)} title="Restart timer">
+              <button
+                type="button"
+                className="rest-btn"
+                onClick={() => onStartPreset(totalSeconds || 90, exerciseName)}
+                title="Restart timer"
+              >
                 <RotateCcw size={14} />
               </button>
               <button type="button" className="rest-btn" onClick={onSkip}>
@@ -115,7 +148,12 @@ export function RestTimer({
           ) : (
             <>
               {[60, 90, 120, 150].map((sec) => (
-                <button key={sec} type="button" className="rest-btn tabular" onClick={() => onStartPreset(sec, 'Manual rest')}>
+                <button
+                  key={sec}
+                  type="button"
+                  className="rest-btn tabular"
+                  onClick={() => onStartPreset(sec, 'Manual rest')}
+                >
                   {sec}s
                 </button>
               ))}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, BookOpen, Cloud, Dumbbell, Utensils } from 'lucide-react';
+import { Activity, BookOpen, Cloud, Dumbbell, Snowflake, Sun, Utensils } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import { DietView } from './components/DietView';
 import { HistoryView } from './components/HistoryView';
@@ -16,7 +16,7 @@ import {
   upsertProfile,
   upsertWorkout
 } from './lib/supabase';
-import { AppState, DietDay, DietMode, MacroTargets, SyncConfig, WorkoutLog } from './types';
+import { AppState, DietDay, DietMode, MacroTargets, SyncConfig, ThemeMode, WorkoutLog } from './types';
 import {
   loadLocalState,
   loadSyncConfig,
@@ -30,6 +30,21 @@ import {
 } from './utils/storage';
 
 type TabId = 'train' | 'diet' | 'history' | 'science';
+
+const SNOWFLAKES = [
+  { left: '6%', size: 5, duration: '14s', delay: '-2s' },
+  { left: '14%', size: 7, duration: '18s', delay: '-9s' },
+  { left: '22%', size: 4, duration: '13s', delay: '-5s' },
+  { left: '31%', size: 6, duration: '16s', delay: '-11s' },
+  { left: '39%', size: 5, duration: '15s', delay: '-3s' },
+  { left: '48%', size: 7, duration: '19s', delay: '-7s' },
+  { left: '57%', size: 4, duration: '14s', delay: '-12s' },
+  { left: '65%', size: 6, duration: '17s', delay: '-4s' },
+  { left: '74%', size: 5, duration: '15s', delay: '-10s' },
+  { left: '83%', size: 7, duration: '18s', delay: '-1s' },
+  { left: '91%', size: 4, duration: '13s', delay: '-6s' },
+  { left: '96%', size: 6, duration: '16s', delay: '-8s' }
+];
 
 export function App() {
   const [tab, setTab] = useState<TabId>('train');
@@ -312,12 +327,48 @@ export function App() {
     showToast(`Imported ${imported.workouts.length} workout sessions.`);
   };
 
+  const activeTheme: ThemeMode = state.preferences.theme ?? 'christmas';
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', activeTheme);
+  }, [activeTheme]);
+
+  const handleToggleTheme = () => {
+    const nextTheme: ThemeMode = activeTheme === 'christmas' ? 'classic' : 'christmas';
+    void persistState(
+      (prev) => ({
+        ...prev,
+        preferences: { ...prev.preferences, theme: nextTheme }
+      }),
+      (uid, next) => upsertProfile(uid, next.preferences)
+    );
+    showToast(nextTheme === 'christmas' ? 'Holiday Winter theme enabled.' : 'Classic Ledger theme enabled.');
+  };
+
   const isCloudConnected = Boolean(user) || syncConfig.mode !== 'local';
   const syncDotClass = syncError ? 'error' : syncing ? 'syncing' : !isCloudConnected ? 'local' : '';
   const syncLabel = user ? 'Cloud synced' : syncConfig.mode !== 'local' ? 'Synced' : 'Sign in to sync';
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={activeTheme}>
+      {activeTheme === 'christmas' && (
+        <div className="snow-layer" aria-hidden="true">
+          {SNOWFLAKES.map((flake, i) => (
+            <span
+              key={i}
+              className="snowflake"
+              style={{
+                left: flake.left,
+                width: flake.size,
+                height: flake.size,
+                animationDuration: flake.duration,
+                animationDelay: flake.delay
+              }}
+            />
+          ))}
+        </div>
+      )}
+
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand">
@@ -328,7 +379,10 @@ export function App() {
               <span />
             </div>
             <div>
-              <div className="brand-name">Reclaim</div>
+              <div className="brand-name">
+                <span>Reclaim</span>
+                {activeTheme === 'christmas' && <span className="season-pill">Winter Edition</span>}
+              </div>
               <div className="brand-sub">178 cm / 75 kg Home Hypertrophy Ledger</div>
             </div>
           </div>
@@ -353,6 +407,17 @@ export function App() {
           </nav>
 
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="theme-btn"
+              onClick={handleToggleTheme}
+              title={activeTheme === 'christmas' ? 'Switch to Classic Ledger theme' : 'Switch to Holiday Winter theme'}
+              aria-label="Toggle theme"
+            >
+              {activeTheme === 'christmas' ? <Snowflake size={15} /> : <Sun size={15} />}
+              <span>{activeTheme === 'christmas' ? 'Holiday' : 'Classic'}</span>
+            </button>
+
             <button type="button" className="sync-btn" onClick={() => setSyncOpen(true)}>
               <span className={`sync-dot ${syncDotClass}`} />
               <Cloud size={15} />
@@ -425,6 +490,25 @@ export function App() {
         }}
         onImportState={handleImportState}
       />
+
+      <nav className="mobile-nav" aria-label="Mobile navigation">
+        <button type="button" className={`mobile-nav-tab ${tab === 'train' ? 'active' : ''}`} onClick={() => setTab('train')}>
+          <Dumbbell size={18} />
+          <span>Train</span>
+        </button>
+        <button type="button" className={`mobile-nav-tab ${tab === 'diet' ? 'active' : ''}`} onClick={() => setTab('diet')}>
+          <Utensils size={18} />
+          <span>Diet</span>
+        </button>
+        <button type="button" className={`mobile-nav-tab ${tab === 'history' ? 'active' : ''}`} onClick={() => setTab('history')}>
+          <Activity size={18} />
+          <span>History</span>
+        </button>
+        <button type="button" className={`mobile-nav-tab ${tab === 'science' ? 'active' : ''}`} onClick={() => setTab('science')}>
+          <BookOpen size={18} />
+          <span>Science</span>
+        </button>
+      </nav>
 
       {toast && (
         <div className="toast-banner" role="status" aria-live="polite">

@@ -9,10 +9,12 @@
   --cobalt: #1d4ed8;
   --cobalt-hover: #1e40af;
   --cobalt-soft: #eff6ff;
+  --cobalt-border: #bfdbfe;
   --amber: #b45309;
   --amber-soft: #fef3c7;
   --danger: #b91c1c;
   --danger-soft: #fef2f2;
+  --topbar-bg: rgba(255, 255, 255, 0.92);
 
   --heat-0: #ebedf0;
   --heat-1: #bbf7d0;
@@ -27,6 +29,24 @@
 
   --font-display: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
   --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+/* Editorial Scandinavian Winter / Christmas Theme */
+[data-theme='christmas'] {
+  --paper: #f9f7f3;
+  --surface: #ffffff;
+  --surface-subtle: #f3efe8;
+  --rule: #e7e1d8;
+  --rule-strong: #d3c9ba;
+  --ink: #16211b;
+  --muted: #4f5d55;
+  --cobalt: #166534;
+  --cobalt-hover: #14532d;
+  --cobalt-soft: #ecfdf5;
+  --cobalt-border: #a7f3d0;
+  --amber: #b45309;
+  --cranberry: #991b1b;
+  --topbar-bg: rgba(255, 255, 255, 0.93);
 }
 
 *,
@@ -45,6 +65,7 @@ body {
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 220ms var(--ease-out), color 220ms var(--ease-out);
 }
 
 h1,
@@ -81,28 +102,77 @@ textarea:focus-visible {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  padding-bottom: 112px;
+  padding-bottom: 118px;
+  position: relative;
+}
+
+/* Subtle GPU-composited Snowfall for Christmas mode */
+.snow-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 25;
+}
+
+.snowflake {
+  position: absolute;
+  top: -12px;
+  border-radius: 999px;
+  background: rgba(22, 101, 52, 0.22);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.65);
+  will-change: transform;
+  animation-name: snowfall-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.snowflake:nth-child(3n) {
+  background: rgba(153, 27, 27, 0.16);
+}
+
+.snowflake:nth-child(4n) {
+  background: rgba(180, 83, 9, 0.18);
+}
+
+@keyframes snowfall-drift {
+  0% {
+    transform: translate3d(0, -16px, 0);
+  }
+  50% {
+    transform: translate3d(18px, 52vh, 0);
+  }
+  100% {
+    transform: translate3d(-10px, 105vh, 0);
+  }
 }
 
 /* Top Navigation */
 .topbar {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: var(--topbar-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--rule);
   position: sticky;
   top: 0;
-  z-index: 30;
+  z-index: 35;
+}
+
+[data-theme='christmas'] .topbar::before {
+  content: '';
+  display: block;
+  height: 3px;
+  background: linear-gradient(90deg, #166534 0%, #991b1b 45%, #b45309 75%, #166534 100%);
 }
 
 .topbar-inner {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 12px 20px;
+  padding: 11px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   flex-wrap: wrap;
 }
 
@@ -113,14 +183,14 @@ textarea:focus-visible {
 }
 
 .brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   background: var(--cobalt);
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 3px;
-  padding: 5px;
+  padding: 6px;
 }
 
 .brand-mark span {
@@ -136,11 +206,29 @@ textarea:focus-visible {
   background: #bbf7d0;
 }
 
+[data-theme='christmas'] .brand-mark span:nth-child(4) {
+  background: #fde68a;
+}
+
 .brand-name {
   font-family: var(--font-display);
   font-weight: 800;
   font-size: 19px;
-  line-height: 1;
+  line-height: 1.05;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.season-pill {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
 }
 
 .brand-sub {
@@ -188,6 +276,7 @@ textarea:focus-visible {
   gap: 8px;
 }
 
+.theme-btn,
 .sync-btn {
   display: inline-flex;
   align-items: center;
@@ -196,15 +285,22 @@ textarea:focus-visible {
   color: var(--ink);
   border: 1px solid var(--rule-strong);
   border-radius: 8px;
-  padding: 7px 12px;
+  padding: 7px 11px;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 140ms var(--ease-out), border-color 160ms ease, color 160ms ease;
+  transition: transform 140ms var(--ease-out), border-color 160ms ease, color 160ms ease, background-color 160ms ease;
 }
 
+.theme-btn:active,
 .sync-btn:active {
   transform: scale(0.97);
+}
+
+[data-theme='christmas'] .theme-btn {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
 }
 
 .sync-dot {
@@ -226,12 +322,19 @@ textarea:focus-visible {
   background: var(--danger);
 }
 
+/* Mobile Bottom Tab Navigation */
+.mobile-nav {
+  display: none;
+}
+
 /* Main Content */
 .main-container {
   max-width: 1120px;
   width: 100%;
   margin: 0 auto;
   padding: 24px 20px 40px;
+  position: relative;
+  z-index: 26;
 }
 
 .page-header {
@@ -256,7 +359,7 @@ textarea:focus-visible {
   font-size: 14.5px;
 }
 
-/* Structural Panels (Flat Swiss Ledger style) */
+/* Structural Panels */
 .panel {
   background: var(--surface);
   border: 1px solid var(--rule);
@@ -336,7 +439,7 @@ textarea:focus-visible {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .day-card {
@@ -376,7 +479,7 @@ textarea:focus-visible {
 
 .day-card-badge {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   padding: 2px 7px;
   border-radius: 999px;
   background: var(--heat-1);
@@ -386,6 +489,26 @@ textarea:focus-visible {
 .day-card-sub {
   font-size: 12.5px;
   color: var(--muted);
+}
+
+/* Live Session Progress Strip */
+.session-progress-bar {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+}
+
+.session-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
 }
 
 /* Toolbar & Controls */
@@ -399,7 +522,17 @@ textarea:focus-visible {
   background: var(--surface);
   border: 1px solid var(--rule);
   border-radius: 9px;
+  margin-bottom: 14px;
+}
+
+.intensity-banner {
+  padding: 11px 16px;
+  background: var(--cobalt-soft);
+  border: 1px solid var(--cobalt-border);
+  border-radius: 9px;
   margin-bottom: 16px;
+  font-size: 13.5px;
+  color: var(--ink);
 }
 
 .toggle-label {
@@ -443,6 +576,11 @@ textarea:focus-visible {
   border: 1px solid var(--rule);
   border-radius: 10px;
   overflow: hidden;
+  transition: border-color 180ms var(--ease-out);
+}
+
+.exercise-card.is-complete {
+  border-color: #86efac;
 }
 
 .exercise-head {
@@ -489,6 +627,22 @@ textarea:focus-visible {
   background: var(--surface-subtle);
   color: var(--muted);
   border: 1px solid var(--rule);
+}
+
+.exercise-done-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  border: 1px solid var(--rule);
+}
+
+.exercise-done-pill.all-done {
+  background: var(--heat-1);
+  color: #14532d;
+  border-color: #86efac;
 }
 
 .exercise-meta {
@@ -542,7 +696,7 @@ textarea:focus-visible {
   color: var(--ink);
 }
 
-/* Set Table */
+/* Set Table & Tactile Stepper */
 .set-table {
   width: 100%;
   border-collapse: collapse;
@@ -574,7 +728,7 @@ textarea:focus-visible {
 }
 
 .num-input {
-  width: 84px;
+  width: 78px;
   padding: 7px 9px;
   border: 1px solid var(--rule-strong);
   border-radius: 7px;
@@ -584,6 +738,32 @@ textarea:focus-visible {
   background: var(--surface);
   font-variant-numeric: tabular-nums;
   transition: border-color 140ms ease;
+}
+
+.rep-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 34px;
+  border: 1px solid var(--rule-strong);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 7px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 120ms var(--ease-out), background-color 140ms ease;
+}
+
+.step-btn:active {
+  transform: scale(0.92);
 }
 
 .check-btn {
@@ -623,21 +803,26 @@ textarea:focus-visible {
   }
 }
 
-/* Docked Rest Timer */
+/* Docked Rest Timer with SVG Ring */
 .rest-dock {
   position: fixed;
   bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(720px, calc(100vw - 24px));
-  background: var(--ink);
+  width: min(740px, calc(100vw - 24px));
+  background: #111827;
   color: #ffffff;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   padding: 12px 16px;
   z-index: 50;
   box-shadow: 0 14px 32px rgba(17, 24, 39, 0.28);
   transition: border-color 220ms var(--ease-out);
+}
+
+[data-theme='christmas'] .rest-dock {
+  background: #13221a;
+  border-color: rgba(167, 243, 208, 0.24);
 }
 
 .rest-dock.is-complete {
@@ -652,9 +837,24 @@ textarea:focus-visible {
   flex-wrap: wrap;
 }
 
+.rest-readout {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.rest-ring {
+  transform: rotate(-90deg);
+  flex-shrink: 0;
+}
+
+.rest-ring-circle {
+  transition: stroke-dashoffset 240ms linear;
+}
+
 .rest-time {
   font-family: var(--font-display);
-  font-size: 28px;
+  font-size: 27px;
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -665,7 +865,7 @@ textarea:focus-visible {
 }
 
 .rest-label {
-  font-size: 12.5px;
+  font-size: 12px;
   color: #d1d5db;
 }
 
@@ -716,7 +916,7 @@ textarea:focus-visible {
   transition: transform 240ms linear;
 }
 
-/* Diet Grid & GPU-Composited Macro Bars */
+/* Diet Grid, Calorie Ring & Quick Chips */
 .diet-grid {
   display: grid;
   grid-template-columns: 1.15fr 0.85fr;
@@ -724,10 +924,39 @@ textarea:focus-visible {
   align-items: start;
 }
 
+.calorie-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--rule);
+  flex-wrap: wrap;
+}
+
+.calorie-ring-wrap {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.calorie-ring-svg {
+  transform: rotate(-90deg);
+}
+
+.calorie-ring-center {
+  position: absolute;
+  text-align: center;
+  line-height: 1.1;
+}
+
 .macro-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 
 .macro-item {
@@ -779,6 +1008,29 @@ textarea:focus-visible {
   background: var(--amber);
 }
 
+.quick-add-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.chip-btn {
+  border: 1px solid var(--rule-strong);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 130ms var(--ease-out), border-color 140ms ease, background-color 140ms ease;
+}
+
+.chip-btn:active {
+  transform: scale(0.96);
+}
+
 .meal-row {
   display: flex;
   align-items: flex-start;
@@ -826,9 +1078,28 @@ textarea:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.heatmap-shell {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.heatmap-weekdays {
+  display: grid;
+  grid-template-rows: repeat(7, 13px);
+  gap: 3px;
+  padding-top: 18px;
+  font-size: 10.5px;
+  color: var(--muted);
+  font-weight: 600;
+  line-height: 13px;
+  user-select: none;
+}
+
 .heatmap-wrap {
   overflow-x: auto;
   padding-bottom: 6px;
+  flex: 1;
 }
 
 .heatmap-grid {
@@ -858,6 +1129,10 @@ textarea:focus-visible {
 .heat-2 { background: var(--heat-2); }
 .heat-3 { background: var(--heat-3); }
 .heat-4 { background: var(--heat-4); }
+
+[data-theme='christmas'] .heat-4 {
+  box-shadow: inset 0 0 0 1px rgba(253, 224, 71, 0.75);
+}
 
 .heatmap-legend {
   display: flex;
@@ -890,7 +1165,7 @@ textarea:focus-visible {
   transition: border-color 140ms ease;
 }
 
-/* Modal & Toast Entrances (Emil: scale(0.95) + opacity, never scale(0), @starting-style) */
+/* Modal & Toast Entrances */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -960,7 +1235,7 @@ textarea:focus-visible {
   gap: 14px;
 }
 
-/* Pointer-gated hover states (never linger on touch taps) */
+/* Pointer-gated hover states */
 @media (hover: hover) and (pointer: fine) {
   .nav-tab:hover {
     color: var(--ink);
@@ -970,6 +1245,7 @@ textarea:focus-visible {
     background: var(--cobalt-hover);
     color: #ffffff;
   }
+  .theme-btn:hover,
   .sync-btn:hover {
     border-color: var(--cobalt);
     color: var(--cobalt);
@@ -983,6 +1259,11 @@ textarea:focus-visible {
   .btn-ghost:hover {
     background: var(--surface-subtle);
     color: var(--ink);
+  }
+  .step-btn:hover,
+  .chip-btn:hover {
+    border-color: var(--cobalt);
+    background: var(--cobalt-soft);
   }
   .day-card:hover {
     border-color: var(--rule-strong);
@@ -1017,46 +1298,100 @@ textarea:focus-visible {
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 640px) {
+  .app-shell {
+    padding-bottom: 184px;
+  }
   .topbar-inner {
     padding: 10px 14px;
   }
   .nav-tabs {
-    width: 100%;
-    justify-content: space-between;
+    display: none;
   }
-  .nav-tab {
-    flex: 1;
+  .brand-sub {
+    display: none;
+  }
+  .mobile-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 55;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: var(--topbar-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--rule);
+  }
+  .mobile-nav-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     justify-content: center;
-    padding: 7px 6px;
-    font-size: 12.5px;
+    gap: 3px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 4px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform 130ms var(--ease-out), color 150ms ease, background-color 150ms ease;
+  }
+  .mobile-nav-tab:active {
+    transform: scale(0.95);
+  }
+  .mobile-nav-tab.active {
+    color: var(--cobalt);
+    background: var(--cobalt-soft);
+  }
+  .rest-dock {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    width: calc(100vw - 16px);
+    padding: 10px 12px;
   }
   .main-container {
     padding: 16px 14px 32px;
   }
   .num-input {
-    width: 68px;
+    width: 58px;
+    padding: 7px 6px;
   }
 }
 
-/* Reduced motion: gentler opacity transitions, drop movement & scale jumps */
+/* Reduced motion: disable snowfall & scale jumps, keep gentle opacity transitions */
 @media (prefers-reduced-motion: reduce) {
+  .snow-layer {
+    display: none;
+  }
   .nav-tab,
+  .mobile-nav-tab,
+  .theme-btn,
   .sync-btn,
   .btn,
   .day-card,
   .form-link,
   .check-btn,
+  .step-btn,
+  .chip-btn,
   .rest-btn,
   .heat-cell {
     transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
   }
   .nav-tab:active,
+  .mobile-nav-tab:active,
+  .theme-btn:active,
   .sync-btn:active,
   .btn:active,
   .day-card:active,
   .form-link:active,
   .check-btn:active,
+  .step-btn:active,
+  .chip-btn:active,
   .rest-btn:active {
     transform: none;
   }

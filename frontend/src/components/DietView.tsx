@@ -112,7 +112,39 @@ export function DietView({
     setCustomName('');
   };
 
+  const quickFoods = [
+    { name: '2 Boiled Eggs', calories: 145, proteinG: 12, carbsG: 1, fatG: 10 },
+    { name: '150g Qareesh Cheese', calories: 145, proteinG: 20, carbsG: 3, fatG: 5 },
+    { name: '100g Grilled Chicken', calories: 165, proteinG: 31, carbsG: 0, fatG: 3.5 },
+    { name: '1 Baladi Bread', calories: 220, proteinG: 7, carbsG: 44, fatG: 1.5 },
+    { name: '30g Roasted Sudani', calories: 175, proteinG: 8, carbsG: 5, fatG: 15 },
+    { name: '1 Banana', calories: 105, proteinG: 1, carbsG: 27, fatG: 0 }
+  ];
+
+  const handleQuickAdd = (item: (typeof quickFoods)[number]) => {
+    commit({
+      ...currentDay,
+      meals: [
+        ...currentDay.meals,
+        {
+          id: `meal-${Date.now()}`,
+          name: item.name,
+          calories: item.calories,
+          proteinG: item.proteinG,
+          carbsG: item.carbsG,
+          fatG: item.fatG,
+          eaten: true
+        }
+      ]
+    });
+  };
+
   const scale = (val: number, max: number) => Math.min(1, Math.max(0, val / Math.max(max, 1)));
+  const calRingRatio = scale(totals.calories, targets.calories);
+  const calRadius = 36;
+  const calCircumference = 2 * Math.PI * calRadius;
+  const calRemaining = Math.max(0, targets.calories - totals.calories);
+  const proteinRemaining = Math.max(0, targets.proteinG - totals.proteinG);
 
   return (
     <section>
@@ -161,7 +193,36 @@ export function DietView({
       <div className="diet-grid">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="panel panel-pad">
-            <h2 style={{ fontSize: 17, marginBottom: 12 }}>Daily Macro Progress</h2>
+            <div className="calorie-hero">
+              <div className="calorie-ring-wrap">
+                <svg className="calorie-ring-svg" width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
+                  <circle cx="44" cy="44" r={calRadius} fill="none" stroke="var(--rule)" strokeWidth="8" />
+                  <circle
+                    cx="44"
+                    cy="44"
+                    r={calRadius}
+                    fill="none"
+                    stroke="var(--cobalt)"
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray={calCircumference}
+                    strokeDashoffset={calCircumference * (1 - calRingRatio)}
+                    style={{ transition: 'stroke-dashoffset 260ms var(--ease-out)' }}
+                  />
+                </svg>
+                <div className="calorie-ring-center tabular">
+                  <div style={{ fontWeight: 800, fontSize: 16 }}>{Math.round(calRingRatio * 100)}%</div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>kcal</div>
+                </div>
+              </div>
+              <div>
+                <h2 style={{ fontSize: 18, marginBottom: 4 }}>Daily Macro Progress</h2>
+                <div className="tabular" style={{ fontSize: 13.5, color: 'var(--muted)' }}>
+                  Remaining today: <strong style={{ color: 'var(--ink)' }}>{calRemaining} kcal</strong> and <strong style={{ color: '#16a34a' }}>{proteinRemaining} g protein</strong>
+                </div>
+              </div>
+            </div>
+
             <div className="macro-grid">
               <div className="macro-item">
                 <div className="macro-head">
@@ -408,7 +469,14 @@ export function DietView({
           </div>
 
           <form className="panel panel-pad" onSubmit={handleAddMeal}>
-            <h2 style={{ fontSize: 17, marginBottom: 12 }}>Log Extra Food or Snack</h2>
+            <h2 style={{ fontSize: 17, marginBottom: 8 }}>Quick-Add or Log Extra Food</h2>
+            <div className="quick-add-chips">
+              {quickFoods.map((item) => (
+                <button key={item.name} type="button" className="chip-btn" onClick={() => handleQuickAdd(item)}>
+                  + {item.name}
+                </button>
+              ))}
+            </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div className="field">
                 <label htmlFor="food-name">Food / meal name</label>

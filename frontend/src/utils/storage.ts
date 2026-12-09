@@ -11,7 +11,8 @@ export function createInitialState(): AppState {
     preferences: {
       hasPullUpBar: true,
       dietMode: 'regain',
-      soundEnabled: true
+      soundEnabled: true,
+      theme: 'christmas'
     },
     workouts: [],
     dietDays: {}

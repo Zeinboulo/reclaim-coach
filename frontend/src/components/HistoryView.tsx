@@ -118,38 +118,49 @@ export function HistoryView({ state, onDeleteWorkout }: HistoryViewProps) {
           </div>
         </div>
 
-        <div className="heatmap-wrap">
-          <div style={{ position: 'relative', height: 18, minWidth: Math.ceil(days.length / 7) * 16 }}>
-            {monthMarkers.map((m) => (
-              <span
-                key={`${m.label}-${m.colIndex}`}
-                style={{
-                  position: 'absolute',
-                  left: m.colIndex * 16,
-                  fontSize: 11,
-                  color: 'var(--muted)',
-                  fontWeight: 600
-                }}
-              >
-                {m.label}
-              </span>
-            ))}
+        <div className="heatmap-shell">
+          <div className="heatmap-weekdays" aria-hidden="true">
+            <span>Mon</span>
+            <span />
+            <span>Wed</span>
+            <span />
+            <span>Fri</span>
+            <span />
+            <span />
           </div>
+          <div className="heatmap-wrap">
+            <div style={{ position: 'relative', height: 18, minWidth: Math.ceil(days.length / 7) * 16 }}>
+              {monthMarkers.map((m) => (
+                <span
+                  key={`${m.label}-${m.colIndex}`}
+                  style={{
+                    position: 'absolute',
+                    left: m.colIndex * 16,
+                    fontSize: 11,
+                    color: 'var(--muted)',
+                    fontWeight: 600
+                  }}
+                >
+                  {m.label}
+                </span>
+              ))}
+            </div>
 
-          <div className="heatmap-grid" role="grid" aria-label="Yearly productivity heatmap">
-            {days.map((day) => {
-              const isSelected = selectedDay?.date === day.date;
-              return (
-                <button
-                  key={day.date}
-                  type="button"
-                  onClick={() => setSelectedDay(day)}
-                  className={`heat-cell heat-${day.level} ${isSelected ? 'selected' : ''}`}
-                  title={`${day.date}: ${describeLevel(day.level)}`}
-                  aria-label={`${day.date} level ${day.level}`}
-                />
-              );
-            })}
+            <div className="heatmap-grid" role="grid" aria-label="Yearly productivity heatmap">
+              {days.map((day) => {
+                const isSelected = selectedDay?.date === day.date;
+                return (
+                  <button
+                    key={day.date}
+                    type="button"
+                    onClick={() => setSelectedDay(day)}
+                    className={`heat-cell heat-${day.level} ${isSelected ? 'selected' : ''}`}
+                    title={`${day.date}: ${describeLevel(day.level)}`}
+                    aria-label={`${day.date} level ${day.level}`}
+                  />
+                );
+              })}
+            </div>
           </div>
         </div>
 
