@@ -59,6 +59,7 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [syncConfig, setSyncConfig] = useState<SyncConfig>(() => loadSyncConfig());
   const [syncOpen, setSyncOpen] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -114,6 +115,11 @@ export function App() {
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       const nextUser = session?.user ?? null;
       setUser(nextUser);
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true);
+        setSyncOpen(true);
+        return;
+      }
       if (nextUser && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
         void syncWithSupabase(nextUser.id, event === 'SIGNED_IN');
       }
@@ -569,12 +575,14 @@ export function App() {
 
       <SyncModal
         open={syncOpen}
+        recoveryMode={recoveryMode}
         user={user}
         config={syncConfig}
         state={state}
         syncing={syncing}
         syncError={syncError}
         onClose={() => setSyncOpen(false)}
+        onClearRecovery={() => setRecoveryMode(false)}
         onAuthSuccess={async (authedUser) => {
           setUser(authedUser);
           await syncWithSupabase(authedUser.id, true);

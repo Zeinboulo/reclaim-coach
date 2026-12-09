@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Cloud, Download, KeyRound, LogOut, Mail, RefreshCw, Upload, X } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import { getRedirectUrl, supabase } from '../lib/supabase';
@@ -6,12 +6,14 @@ import { AppState, SyncConfig } from '../types';
 
 interface SyncModalProps {
   open: boolean;
+  recoveryMode?: boolean;
   user: User | null;
   config: SyncConfig;
   state: AppState;
   syncing: boolean;
   syncError: string | null;
   onClose: () => void;
+  onClearRecovery: () => void;
   onAuthSuccess: (user: User) => Promise<void>;
   onSaveConfig: (next: SyncConfig) => void;
   onSyncNow: (overrideConfig?: SyncConfig) => Promise<void>;
@@ -19,14 +21,33 @@ interface SyncModalProps {
   onImportState: (imported: AppState) => void;
 }
 
+function formatAuthError(err: unknown): string {
+  const rawMsg = err instanceof Error ? err.message : 'Authentication failed.';
+  if (/rate limit|too many requests|over_email_send_rate_limit/i.test(rawMsg)) {
+    return "Supabase's free built-in email sender allows 2 emails/hour. Wait a bit or sign in directly with your existing email & password.";
+  }
+  if (/invalid login credentials/i.test(rawMsg)) {
+    return 'Incorrect email or password. If you forgot the password you used during sign-up, use Reset password or set a new one in Supabase Dashboard → Authentication → Users.';
+  }
+  if (/email not confirmed/i.test(rawMsg)) {
+    return 'Email not confirmed yet — check your inbox (and Spam) for the Supabase confirmation email.';
+  }
+  if (/redirect_to|not allowed/i.test(rawMsg)) {
+    return 'Redirect URL not allowed yet — add https://zeinboulo.github.io/reclaim-coach/ under Supabase Dashboard → Authentication → URL Configuration → Redirect URLs.';
+  }
+  return rawMsg;
+}
+
 export function SyncModal({
   open,
+  recoveryMode = false,
   user,
   config,
   state,
   syncing,
   syncError,
   onClose,
+  onClearRecovery,
   onAuthSuccess,
   onSaveConfig,
   onSyncNow,
@@ -36,11 +57,19 @@ export function SyncModal({
   const [draft, setDraft] = useState<SyncConfig>(config);
   const [email, setEmail] = useState('zein1312004@gmail.com');
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'reset'>('signin');
   const [authBusy, setAuthBusy] = useState(false);
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
+
+  useEffect(() => {
+    if (recoveryMode) {
+      setAuthError(null);
+      setAuthMessage('Enter a new password for your account below.');
+    }
+  }, [recoveryMode]);
 
   if (!open) return null;
 
@@ -71,6 +100,32 @@ export function SyncModal({
     }
   };
 
+  const handleSetNewPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      setAuthError('Password must be at least 6 characters.');
+      return;
+    }
+    setAuthBusy(true);
+    setAuthError(null);
+    setAuthMessage(null);
+    try {
+      const { data, error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setNewPassword('');
+      onClearRecovery();
+      if (data.user) {
+        await onAuthSuccess(data.user);
+      }
+      setAuthMessage('Password updated and synced with Supabase.');
+      onClose();
+    } catch (err) {
+      setAuthError(formatAuthError(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const handleSupabaseAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanEmail = email.trim();
@@ -85,7 +140,9 @@ export function SyncModal({
       if (authMode === 'reset') {
         const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, { redirectTo });
         if (error) throw error;
-        setAuthMessage(`Password reset link sent to ${cleanEmail}. Check your inbox (and Spam folder).`);
+        setAuthMessage(
+          `Password reset link requested for ${cleanEmail}. Check Inbox & Spam (note: https://zeinboulo.github.io/reclaim-coach/ must be in Supabase Redirect URLs for emails to link back here).`
+        );
         return;
       }
 
@@ -96,6 +153,16 @@ export function SyncModal({
           options: { emailRedirectTo: redirectTo }
         });
         if (error) throw error;
+
+        // Supabase returns empty identities array when email is already registered & confirmed (sends 0 emails)
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setAuthMode('signin');
+          setAuthError(
+            'An account for this email already exists and is confirmed. Sign in with your password below (no email needed), or use Reset password.'
+          );
+          return;
+        }
+
         if (data.session && data.user) {
           await onAuthSuccess(data.user);
           onClose();
@@ -107,7 +174,6 @@ export function SyncModal({
         return;
       }
 
-      // Sign in with password
       const { data, error } = await supabase.auth.signInWithPassword({
         email: cleanEmail,
         password
@@ -118,16 +184,7 @@ export function SyncModal({
       await onAuthSuccess(data.user);
       onClose();
     } catch (err) {
-      const rawMsg = err instanceof Error ? err.message : 'Authentication failed.';
-      if (/invalid login credentials/i.test(rawMsg)) {
-        setAuthError(
-          'Incorrect email or password. If you forgot the password you used during sign-up, switch to "Reset password" below to set a new one.'
-        );
-      } else if (/email not confirmed/i.test(rawMsg)) {
-        setAuthError('Email not confirmed yet — check your inbox for the Supabase confirmation email.');
-      } else {
-        setAuthError(rawMsg);
-      }
+      setAuthError(formatAuthError(err));
     } finally {
       setAuthBusy(false);
     }
@@ -148,9 +205,9 @@ export function SyncModal({
         options: { emailRedirectTo: getRedirectUrl() }
       });
       if (error) throw error;
-      setAuthMessage(`One-click sign-in link sent to ${cleanEmail}.`);
+      setAuthMessage(`One-click sign-in link sent to ${cleanEmail}. Check Inbox & Spam.`);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Could not send sign-in link.');
+      setAuthError(formatAuthError(err));
     } finally {
       setAuthBusy(false);
     }
@@ -165,7 +222,7 @@ export function SyncModal({
       if (error) throw error;
       setAuthMessage('Signed out. Local history remains preserved on this device.');
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Sign out failed.');
+      setAuthError(formatAuthError(err));
     } finally {
       setAuthBusy(false);
     }
@@ -182,7 +239,15 @@ export function SyncModal({
       <div className="modal-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <h2 style={{ fontSize: 20 }}>Cloud Sync & History Backup</h2>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close sync dialog">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              if (recoveryMode) onClearRecovery();
+              onClose();
+            }}
+            aria-label="Close sync dialog"
+          >
             <X size={18} />
           </button>
         </div>
@@ -201,11 +266,38 @@ export function SyncModal({
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>Supabase Cloud Account</div>
-            {user && <span className="day-card-badge done">Connected</span>}
+            <div style={{ fontWeight: 700, fontSize: 15 }}>
+              {recoveryMode ? 'Set New Password' : 'Supabase Cloud Account'}
+            </div>
+            {user && !recoveryMode && <span className="day-card-badge done">Connected</span>}
           </div>
 
-          {user ? (
+          {recoveryMode ? (
+            <form onSubmit={handleSetNewPassword} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="field">
+                <label htmlFor="new-password">New password (6+ characters)</label>
+                <input
+                  id="new-password"
+                  type="password"
+                  required
+                  minLength={6}
+                  className="input"
+                  placeholder="Enter your new password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                />
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="submit" className="btn btn-primary" disabled={authBusy}>
+                  <KeyRound size={15} />
+                  <span>{authBusy ? 'Saving...' : 'Save new password'}</span>
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={onClearRecovery}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : user ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ fontSize: 13.5 }}>
                 Signed in as <strong>{user.email}</strong>
