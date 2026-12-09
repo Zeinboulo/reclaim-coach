@@ -112,7 +112,7 @@ export function DietView({
     setCustomName('');
   };
 
-  const pct = (val: number, max: number) => Math.min(100, Math.round((val / Math.max(max, 1)) * 100));
+  const scale = (val: number, max: number) => Math.min(1, Math.max(0, val / Math.max(max, 1)));
 
   return (
     <section>
@@ -169,7 +169,7 @@ export function DietView({
                   <span className="macro-value">{totals.calories} / {targets.calories} kcal</span>
                 </div>
                 <div className="progress-track">
-                  <div className="progress-fill" style={{ width: `${pct(totals.calories, targets.calories)}%` }} />
+                  <div className="progress-fill" style={{ transform: `scaleX(${scale(totals.calories, targets.calories)})` }} />
                 </div>
               </div>
 
@@ -179,7 +179,7 @@ export function DietView({
                   <span className="macro-value">{totals.proteinG} / {targets.proteinG} g</span>
                 </div>
                 <div className="progress-track">
-                  <div className="progress-fill protein" style={{ width: `${pct(totals.proteinG, targets.proteinG)}%` }} />
+                  <div className="progress-fill protein" style={{ transform: `scaleX(${scale(totals.proteinG, targets.proteinG)})` }} />
                 </div>
               </div>
 
@@ -189,7 +189,7 @@ export function DietView({
                   <span className="macro-value">{totals.carbsG} / {targets.carbsG} g</span>
                 </div>
                 <div className="progress-track">
-                  <div className="progress-fill carbs" style={{ width: `${pct(totals.carbsG, targets.carbsG)}%` }} />
+                  <div className="progress-fill carbs" style={{ transform: `scaleX(${scale(totals.carbsG, targets.carbsG)})` }} />
                 </div>
               </div>
 
@@ -199,7 +199,7 @@ export function DietView({
                   <span className="macro-value">{totals.fatG} / {targets.fatG} g</span>
                 </div>
                 <div className="progress-track">
-                  <div className="progress-fill fat" style={{ width: `${pct(totals.fatG, targets.fatG)}%` }} />
+                  <div className="progress-fill fat" style={{ transform: `scaleX(${scale(totals.fatG, targets.fatG)})` }} />
                 </div>
               </div>
             </div>
@@ -291,7 +291,7 @@ export function DietView({
                   <span className="tabular" style={{ fontWeight: 700 }}>{(currentDay.waterMl / 1000).toFixed(2)} / 3.50 L</span>
                 </div>
                 <div className="progress-track" style={{ marginBottom: 10 }}>
-                  <div className="progress-fill" style={{ width: `${pct(currentDay.waterMl, 3500)}%` }} />
+                  <div className="progress-fill" style={{ transform: `scaleX(${scale(currentDay.waterMl, 3500)})` }} />
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button

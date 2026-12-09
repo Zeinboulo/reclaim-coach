@@ -77,11 +77,12 @@ export function RestTimer({
     };
   }, [running, remainingSeconds]);
 
-  const progressPct = totalSeconds > 0 ? Math.min(100, ((totalSeconds - remainingSeconds) / totalSeconds) * 100) : 0;
+  const progressRatio = totalSeconds > 0 ? Math.min(1, Math.max(0, (totalSeconds - remainingSeconds) / totalSeconds)) : 0;
   const active = running || remainingSeconds > 0;
+  const isComplete = running && remainingSeconds === 0;
 
   return (
-    <aside className="rest-dock" aria-label="Rest timer">
+    <aside className={`rest-dock ${isComplete ? 'is-complete' : ''}`} aria-label="Rest timer">
       <div className="rest-dock-top">
         <div>
           <div className="rest-label">
@@ -134,7 +135,7 @@ export function RestTimer({
 
       {active && (
         <div className="rest-progress-track">
-          <div className="rest-progress-fill" style={{ width: `${progressPct}%` }} />
+          <div className="rest-progress-fill" style={{ transform: `scaleX(${progressRatio})` }} />
         </div>
       )}
     </aside>
