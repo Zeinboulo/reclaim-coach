@@ -1,8 +1,15 @@
-export type WorkoutDayId = 'upper-a' | 'lower-a' | 'upper-b' | 'lower-b';
+export type WorkoutDayId =
+  | 'upper-a'
+  | 'lower-a'
+  | 'recovery-1'
+  | 'upper-b'
+  | 'lower-b'
+  | 'recovery-2'
+  | 'rest-sun';
 
 export type DietMode = 'regain' | 'recomp';
 
-export type ThemeMode = 'classic' | 'christmas';
+export type ThemeMode = 'winter' | 'obsidian' | 'daylight';
 
 export interface ExerciseDefinition {
   id: string;
@@ -27,11 +34,22 @@ export interface ExerciseDefinition {
   };
 }
 
+export interface RecoveryTask {
+  id: string;
+  title: string;
+  detail: string;
+}
+
 export interface WorkoutDayDefinition {
   id: WorkoutDayId;
+  dayNumber: number;
+  weekdayLabel: string;
+  shortTitle: string;
   title: string;
   subtitle: string;
   estimatedMinutes: number;
+  isRecoveryDay?: boolean;
+  recoveryChecklist?: RecoveryTask[];
   exercises: ExerciseDefinition[];
 }
 

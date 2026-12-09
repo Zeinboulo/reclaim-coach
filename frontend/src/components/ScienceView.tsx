@@ -5,11 +5,12 @@ import { EIGHT_WEEK_ROADMAP, SCIENCE_CITATIONS } from '../data/science';
 export function ScienceView() {
   return (
     <section>
-      <div className="page-header">
+      <div className="hero-banner">
         <div>
-          <h1 className="page-title">Coach Blueprint & Scientific Evidence</h1>
-          <p className="page-desc">
-            Why this exact home program works for your baseline (23 yrs, 178 cm, 75 kg, 4 months off training) using 2–6 kg dumbbells, a weighted backpack, and a pull-up bar.
+          <div className="hero-kicker">Peer-Reviewed Coaching Evidence</div>
+          <h1 className="hero-title">Science & 8-Week Blueprint</h1>
+          <p className="hero-desc">
+            Why this exact 7-day home program works for your baseline (23 yrs, 178 cm, 75 kg, 4 months off training) using 2–6 kg dumbbells, a weighted backpack, and a pull-up bar.
           </p>
         </div>
       </div>
@@ -25,9 +26,9 @@ export function ScienceView() {
               key={slot.day}
               style={{
                 padding: '10px 12px',
-                border: '1px solid var(--rule)',
+                border: '1px solid var(--border)',
                 borderRadius: 8,
-                background: 'var(--paper)'
+                background: 'var(--surface-2)'
               }}
             >
               <div style={{ fontWeight: 700, fontSize: 13 }}>{slot.day}</div>
@@ -41,7 +42,7 @@ export function ScienceView() {
         <h2 style={{ fontSize: 18, marginBottom: 10 }}>8-Week Progression Roadmap</h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 14, fontSize: 13.5 }}>
           {EIGHT_WEEK_ROADMAP.map((stage) => (
-            <div key={stage.phase} style={{ padding: '10px 12px', border: '1px solid var(--rule)', borderRadius: 8, background: 'var(--paper)' }}>
+            <div key={stage.phase} style={{ padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 8, background: 'var(--surface-2)' }}>
               <strong>{stage.phase}</strong>
               <p style={{ margin: '4px 0 0', color: 'var(--muted)' }}>{stage.focus}</p>
             </div>
@@ -82,7 +83,7 @@ export function ScienceView() {
               <p style={{ margin: '0 0 8px', fontSize: 12.5, color: 'var(--muted)' }}>
                 <strong>Evidence:</strong> {item.study}
               </p>
-              <p style={{ margin: 0, fontSize: 13, color: 'var(--cobalt)', fontWeight: 600 }}>
+              <p style={{ margin: 0, fontSize: 13, color: 'var(--accent)', fontWeight: 600 }}>
                 {item.takeaway}
               </p>
             </div>

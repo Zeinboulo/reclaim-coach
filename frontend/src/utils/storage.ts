@@ -1,8 +1,14 @@
-import { AppState, SyncConfig } from '../types';
+import { AppState, SyncConfig, ThemeMode } from '../types';
 
 const STATE_KEY = 'reclaim_coach_state_v1';
 const SYNC_KEY = 'reclaim_coach_sync_v1';
 const GIST_FILENAME = 'reclaim-coach-history.json';
+
+export function normalizeTheme(raw?: string | null): ThemeMode {
+  if (raw === 'obsidian') return 'obsidian';
+  if (raw === 'daylight' || raw === 'classic') return 'daylight';
+  return 'winter';
+}
 
 export function createInitialState(): AppState {
   return {
@@ -12,7 +18,7 @@ export function createInitialState(): AppState {
       hasPullUpBar: true,
       dietMode: 'regain',
       soundEnabled: true,
-      theme: 'christmas'
+      theme: 'winter'
     },
     workouts: [],
     dietDays: {}
@@ -30,7 +36,8 @@ export function loadLocalState(): AppState {
       ...parsed,
       preferences: {
         ...createInitialState().preferences,
-        ...(parsed.preferences || {})
+        ...(parsed.preferences || {}),
+        theme: normalizeTheme(parsed.preferences?.theme)
       },
       workouts: Array.isArray(parsed.workouts) ? parsed.workouts : [],
       dietDays: parsed.dietDays && typeof parsed.dietDays === 'object' ? parsed.dietDays : {}

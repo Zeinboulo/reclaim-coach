@@ -148,11 +148,12 @@ export function DietView({
 
   return (
     <section>
-      <div className="page-header">
+      <div className="hero-banner">
         <div>
-          <h1 className="page-title">Affordable Egyptian Diet & Recovery Log</h1>
-          <p className="page-desc">
-            Built around budget-friendly Egyptian staples (qareesh cheese, eggs, chicken pané cut, ful, lentils, tuna, peanuts, baladi bread, and rice) to hit 150 g protein and fuel rapid muscle regain.
+          <div className="hero-kicker">Egyptian Budget Nutrition</div>
+          <h1 className="hero-title">Diet & Recovery Log</h1>
+          <p className="hero-desc">
+            Affordable Egyptian staples (qareesh cheese, eggs, chicken pané cut, ful, lentils, tuna, peanuts, baladi bread, rice) to hit {targets.proteinG} g protein and fuel rapid muscle regain.
           </p>
         </div>
 
@@ -196,13 +197,13 @@ export function DietView({
             <div className="calorie-hero">
               <div className="calorie-ring-wrap">
                 <svg className="calorie-ring-svg" width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
-                  <circle cx="44" cy="44" r={calRadius} fill="none" stroke="var(--rule)" strokeWidth="8" />
+                  <circle cx="44" cy="44" r={calRadius} fill="none" stroke="var(--border-strong)" strokeWidth="8" />
                   <circle
                     cx="44"
                     cy="44"
                     r={calRadius}
                     fill="none"
-                    stroke="var(--cobalt)"
+                    stroke="var(--accent)"
                     strokeWidth="8"
                     strokeLinecap="round"
                     strokeDasharray={calCircumference}
@@ -218,7 +219,7 @@ export function DietView({
               <div>
                 <h2 style={{ fontSize: 18, marginBottom: 4 }}>Daily Macro Progress</h2>
                 <div className="tabular" style={{ fontSize: 13.5, color: 'var(--muted)' }}>
-                  Remaining today: <strong style={{ color: 'var(--ink)' }}>{calRemaining} kcal</strong> and <strong style={{ color: '#16a34a' }}>{proteinRemaining} g protein</strong>
+                  Remaining today: <strong style={{ color: 'var(--ink)' }}>{calRemaining} kcal</strong> and <strong style={{ color: 'var(--accent)' }}>{proteinRemaining} g protein</strong>
                 </div>
               </div>
             </div>
@@ -318,10 +319,10 @@ export function DietView({
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {EGYPT_BUDGET_SWAPS.map((item) => (
-                <div key={item.food} style={{ borderBottom: '1px solid var(--rule)', paddingBottom: 8 }}>
+                <div key={item.food} style={{ borderBottom: '1px solid var(--border)', paddingBottom: 8 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                     <strong style={{ fontSize: 13.5 }}>{item.food} ({item.serving})</strong>
-                    <span className="tabular" style={{ fontSize: 12.5, fontWeight: 700, color: '#16a34a' }}>{item.proteinG}</span>
+                    <span className="tabular" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)' }}>{item.proteinG}</span>
                   </div>
                   <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>{item.budgetTip}</div>
                 </div>
@@ -335,7 +336,7 @@ export function DietView({
             <h2 style={{ fontSize: 17, marginBottom: 12 }}>Daily Check-In</h2>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <label className="toggle-label" style={{ padding: '10px 12px', border: '1px solid var(--rule)', borderRadius: 8 }}>
+              <label className="toggle-label" style={{ padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 8 }}>
                 <input
                   type="checkbox"
                   checked={currentDay.creatineTaken}
@@ -344,7 +345,7 @@ export function DietView({
                 <span>5 g Creatine Monohydrate taken today (optional)</span>
               </label>
 
-              <div style={{ padding: '12px', border: '1px solid var(--rule)', borderRadius: 8 }}>
+              <div style={{ padding: '12px', border: '1px solid var(--border)', borderRadius: 8 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                   <span style={{ fontWeight: 600, fontSize: 13.5, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                     <Droplets size={15} /> Water intake
@@ -447,8 +448,8 @@ export function DietView({
                 marginTop: 10,
                 padding: '9px 11px',
                 borderRadius: 7,
-                background: 'var(--paper)',
-                border: '1px solid var(--rule)',
+                background: 'var(--surface-2)',
+                border: '1px solid var(--border)',
                 fontSize: 13,
                 fontWeight: 600
               }}
@@ -517,7 +518,7 @@ export function DietView({
             <h2 style={{ fontSize: 17, marginBottom: 10 }}>Recovery & Supplement Non-Negotiables</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {SUPPLEMENT_PROTOCOL.map((item) => (
-                <div key={item.name} style={{ borderBottom: '1px solid var(--rule)', paddingBottom: 8 }}>
+                <div key={item.name} style={{ borderBottom: '1px solid var(--border)', paddingBottom: 8 }}>
                   <div style={{ fontWeight: 700, fontSize: 14 }}>{item.name} — {item.dose}</div>
                   <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>{item.reason}</div>
                 </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Cloud, Download, LogOut, RefreshCw, Upload, X } from 'lucide-react';
+import { Cloud, Download, KeyRound, LogOut, Mail, RefreshCw, Upload, X } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
+import { getRedirectUrl, supabase } from '../lib/supabase';
 import { AppState, SyncConfig } from '../types';
 
 interface SyncModalProps {
@@ -12,6 +12,7 @@ interface SyncModalProps {
   syncing: boolean;
   syncError: string | null;
   onClose: () => void;
+  onAuthSuccess: (user: User) => Promise<void>;
   onSaveConfig: (next: SyncConfig) => void;
   onSyncNow: (overrideConfig?: SyncConfig) => Promise<void>;
   onCloudSyncNow: () => Promise<void>;
@@ -26,15 +27,16 @@ export function SyncModal({
   syncing,
   syncError,
   onClose,
+  onAuthSuccess,
   onSaveConfig,
   onSyncNow,
   onCloudSyncNow,
   onImportState
 }: SyncModalProps) {
   const [draft, setDraft] = useState<SyncConfig>(config);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState('zein1312004@gmail.com');
   const [password, setPassword] = useState('');
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'reset'>('signin');
   const [authBusy, setAuthBusy] = useState(false);
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -71,33 +73,84 @@ export function SyncModal({
 
   const handleSupabaseAuth = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || !password) return;
+    const cleanEmail = email.trim();
+    if (!cleanEmail) return;
+    setAuthBusy(true);
+    setAuthError(null);
+    setAuthMessage(null);
+
+    try {
+      const redirectTo = getRedirectUrl();
+
+      if (authMode === 'reset') {
+        const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, { redirectTo });
+        if (error) throw error;
+        setAuthMessage(`Password reset link sent to ${cleanEmail}. Check your inbox (and Spam folder).`);
+        return;
+      }
+
+      if (authMode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: { emailRedirectTo: redirectTo }
+        });
+        if (error) throw error;
+        if (data.session && data.user) {
+          await onAuthSuccess(data.user);
+          onClose();
+        } else {
+          setAuthMessage(
+            `Account created for ${cleanEmail}. Click the confirmation link in your email, then return here and click Sign in.`
+          );
+        }
+        return;
+      }
+
+      // Sign in with password
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password
+      });
+      if (error) throw error;
+      if (!data.user) throw new Error('Sign in completed without user session.');
+      setPassword('');
+      await onAuthSuccess(data.user);
+      onClose();
+    } catch (err) {
+      const rawMsg = err instanceof Error ? err.message : 'Authentication failed.';
+      if (/invalid login credentials/i.test(rawMsg)) {
+        setAuthError(
+          'Incorrect email or password. If you forgot the password you used during sign-up, switch to "Reset password" below to set a new one.'
+        );
+      } else if (/email not confirmed/i.test(rawMsg)) {
+        setAuthError('Email not confirmed yet — check your inbox for the Supabase confirmation email.');
+      } else {
+        setAuthError(rawMsg);
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleMagicLink = async () => {
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setAuthError('Enter your email address first.');
+      return;
+    }
     setAuthBusy(true);
     setAuthError(null);
     setAuthMessage(null);
     try {
-      if (authMode === 'signup') {
-        const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
-          password
-        });
-        if (error) throw error;
-        if (!data.session) {
-          setAuthMessage('Account created. Check your email inbox to confirm your address, then sign in.');
-        } else {
-          setAuthMessage('Account created and connected to Supabase cloud sync.');
-        }
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password
-        });
-        if (error) throw error;
-        setAuthMessage('Signed in. Your workout and diet history is now synced.');
-        setPassword('');
-      }
+      const { error } = await supabase.auth.signInWithOtp({
+        email: cleanEmail,
+        options: { emailRedirectTo: getRedirectUrl() }
+      });
+      if (error) throw error;
+      setAuthMessage(`One-click sign-in link sent to ${cleanEmail}.`);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Authentication failed.');
+      setAuthError(err instanceof Error ? err.message : 'Could not send sign-in link.');
     } finally {
       setAuthBusy(false);
     }
@@ -110,7 +163,7 @@ export function SyncModal({
     try {
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
-      setAuthMessage('Signed out. Local browser history remains preserved on this device.');
+      setAuthMessage('Signed out. Local history remains preserved on this device.');
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Sign out failed.');
     } finally {
@@ -135,15 +188,21 @@ export function SyncModal({
         </div>
 
         <p style={{ margin: '0 0 14px', fontSize: 13.5, color: 'var(--muted)' }}>
-          Workouts, rest logs, and macros save locally right away. Sign in with your Supabase cloud account to sync your entire training and diet history across phone and desktop automatically.
+          Workouts, rest logs, and macros save locally right away. Sign in with your Supabase account to sync automatically across your phone and laptop.
         </p>
 
-        <div style={{ border: '1px solid var(--rule)', borderRadius: 9, padding: 14, marginBottom: 14, background: 'var(--paper)' }}>
+        <div
+          style={{
+            border: '1px solid var(--border-strong)',
+            borderRadius: 10,
+            padding: 15,
+            marginBottom: 14,
+            background: 'var(--bg)'
+          }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
             <div style={{ fontWeight: 700, fontSize: 15 }}>Supabase Cloud Account</div>
-            {user && (
-              <span className="day-card-badge">Connected</span>
-            )}
+            {user && <span className="day-card-badge done">Connected</span>}
           </div>
 
           {user ? (
@@ -169,7 +228,7 @@ export function SyncModal({
             </div>
           ) : (
             <form onSubmit={handleSupabaseAuth} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className={`btn btn-sm ${authMode === 'signin' ? 'btn-primary' : 'btn-secondary'}`}
@@ -192,6 +251,18 @@ export function SyncModal({
                 >
                   Create account
                 </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${authMode === 'reset' ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => {
+                    setAuthMode('reset');
+                    setAuthError(null);
+                    setAuthMessage(null);
+                  }}
+                >
+                  <KeyRound size={13} />
+                  <span>Reset password</span>
+                </button>
               </div>
 
               <div className="field">
@@ -207,35 +278,51 @@ export function SyncModal({
                 />
               </div>
 
-              <div className="field">
-                <label htmlFor="supabase-password">Password (6+ characters)</label>
-                <input
-                  id="supabase-password"
-                  type="password"
-                  required
-                  minLength={6}
-                  className="input"
-                  placeholder="Enter password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
+              {authMode !== 'reset' && (
+                <div className="field">
+                  <label htmlFor="supabase-password">Password (6+ characters)</label>
+                  <input
+                    id="supabase-password"
+                    type="password"
+                    required
+                    minLength={6}
+                    className="input"
+                    placeholder="Enter password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </div>
+              )}
 
-              <button type="submit" className="btn btn-primary" disabled={authBusy}>
-                <Cloud size={15} />
-                <span>{authBusy ? 'Please wait...' : authMode === 'signup' ? 'Create cloud account' : 'Sign in & sync'}</span>
-              </button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="submit" className="btn btn-primary" disabled={authBusy} style={{ flex: 1 }}>
+                  <Cloud size={15} />
+                  <span>
+                    {authBusy
+                      ? 'Please wait...'
+                      : authMode === 'reset'
+                        ? 'Send reset email'
+                        : authMode === 'signup'
+                          ? 'Create cloud account'
+                          : 'Sign in & sync'}
+                  </span>
+                </button>
+                <button type="button" className="btn btn-secondary" disabled={authBusy} onClick={() => void handleMagicLink()}>
+                  <Mail size={15} />
+                  <span>Email link</span>
+                </button>
+              </div>
             </form>
           )}
 
           {authMessage && (
-            <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 7, background: '#f0fdf4', color: '#14532d', fontSize: 13 }}>
+            <div style={{ marginTop: 10, padding: '9px 11px', borderRadius: 7, background: 'var(--done-bg)', border: '1px solid var(--done-border)', color: 'var(--ink)', fontSize: 13 }}>
               {authMessage}
             </div>
           )}
 
           {(authError || syncError) && (
-            <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 7, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 13 }}>
+            <div style={{ marginTop: 10, padding: '9px 11px', borderRadius: 7, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 13 }}>
               {authError || syncError}
             </div>
           )}
@@ -259,7 +346,7 @@ export function SyncModal({
         </div>
 
         {showAdvanced && (
-          <form onSubmit={handleConnectAndSync} style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 12, borderTop: '1px solid var(--rule)' }}>
+          <form onSubmit={handleConnectAndSync} style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
             <div className="field">
               <label htmlFor="sync-mode">Fallback sync mode (when signed out of Supabase)</label>
               <select

@@ -1,8 +1,11 @@
-import { WorkoutDayDefinition } from '../types';
+import { WorkoutDayDefinition, WorkoutDayId } from '../types';
 
 export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
   {
     id: 'upper-a',
+    dayNumber: 1,
+    weekdayLabel: 'Mon',
+    shortTitle: 'Upper A',
     title: 'Day 1: Upper A',
     subtitle: 'Horizontal Push + Vertical Pull',
     estimatedMinutes: 45,
@@ -84,7 +87,7 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         restSeconds: 60,
         defaultLoadKg: 2,
         loadLabel: 'Per Hand (kg)',
-        equipmentSetup: 'Start with 2 kg dumbbells for high-rep strict sets; add extra 2 kg plates (up to 6 kg/hand) once 4×30 feels controlled.',
+        equipmentSetup: 'Start with 2 kg dumbbells for strict 20–30 rep sets; add extra 2 kg plates (up to 6 kg/hand) as you progress.',
         progressionRule: 'Strict form, no swinging, 2-sec pause at top until burn.',
         videoUrl: 'https://www.youtube.com/results?search_query=Jeff+Nippard+dumbbell+lateral+raise+form',
         videoCoach: 'Jeff Nippard'
@@ -93,6 +96,9 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
   },
   {
     id: 'lower-a',
+    dayNumber: 2,
+    weekdayLabel: 'Tue',
+    shortTitle: 'Lower A',
     title: 'Day 2: Lower A + Core',
     subtitle: 'Quad & Glute Focus',
     estimatedMinutes: 45,
@@ -182,7 +188,43 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
     ]
   },
   {
+    id: 'recovery-1',
+    dayNumber: 3,
+    weekdayLabel: 'Wed',
+    shortTitle: 'Recovery',
+    title: 'Day 3: Active Recovery & Mobility',
+    subtitle: 'Steps, Joint Prep & Protein Target',
+    estimatedMinutes: 25,
+    isRecoveryDay: true,
+    recoveryChecklist: [
+      {
+        id: 'steps-wed',
+        title: '8,000 – 10,000 easy steps outdoors',
+        detail: 'Low-impact walking clears lower-body soreness from Tuesday without taxing CNS recovery.'
+      },
+      {
+        id: 'mobility-wed',
+        title: '10-minute shoulder & hip mobility flow',
+        detail: 'Doorway pec stretch (2 × 45s), dead hangs or wall slides (2 × 12), and couch hip-flexor stretch (2 × 45s/side).'
+      },
+      {
+        id: 'protein-wed',
+        title: 'Hit 150 g protein & 3+ L water',
+        detail: 'Muscle protein synthesis stays elevated for 24–48h after Upper A and Lower A; keep feeding the tissue on off days.'
+      },
+      {
+        id: 'sleep-wed',
+        title: '7.5 – 9 hours sleep before Upper B',
+        detail: 'Deep sleep drives growth hormone release and sets up fresh pull/push strength for Thursday.'
+      }
+    ],
+    exercises: []
+  },
+  {
     id: 'upper-b',
+    dayNumber: 4,
+    weekdayLabel: 'Thu',
+    shortTitle: 'Upper B',
     title: 'Day 4: Upper B',
     subtitle: 'Shoulders, Arms & Back Thickness',
     estimatedMinutes: 45,
@@ -273,6 +315,9 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
   },
   {
     id: 'lower-b',
+    dayNumber: 5,
+    weekdayLabel: 'Fri',
+    shortTitle: 'Lower B',
     title: 'Day 5: Lower B + Core',
     subtitle: 'Hamstring & Posterior Chain Focus',
     estimatedMinutes: 44,
@@ -353,15 +398,80 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         videoCoach: 'Calisthenicmovement'
       }
     ]
+  },
+  {
+    id: 'recovery-2',
+    dayNumber: 6,
+    weekdayLabel: 'Sat',
+    shortTitle: 'Recovery',
+    title: 'Day 6: Active Recovery & Mobility',
+    subtitle: 'Hamstring Flush, Steps & Nutrition',
+    estimatedMinutes: 25,
+    isRecoveryDay: true,
+    recoveryChecklist: [
+      {
+        id: 'steps-sat',
+        title: '8,000 – 10,000 easy steps',
+        detail: 'Promotes blood flow to hamstrings and glutes after Friday Lower B.'
+      },
+      {
+        id: 'mobility-sat',
+        title: 'Thoracic extension & hamstring stretch',
+        detail: '2 × 45s standing pike/hamstring fold + 2 × 10 thoracic rotations per side.'
+      },
+      {
+        id: 'protein-sat',
+        title: 'Maintain 150 g protein & 2,950 kcal',
+        detail: 'Do not drop protein on weekend rest days — weekend consistency is where muscle regain compounds.'
+      }
+    ],
+    exercises: []
+  },
+  {
+    id: 'rest-sun',
+    dayNumber: 7,
+    weekdayLabel: 'Sun',
+    shortTitle: 'Full Rest',
+    title: 'Day 7: Full Rest & Weekly Check-In',
+    subtitle: 'Weigh-In, Backpack Prep & Deep Recovery',
+    estimatedMinutes: 15,
+    isRecoveryDay: true,
+    recoveryChecklist: [
+      {
+        id: 'weighin-sun',
+        title: 'Morning fasted weigh-in on Diet tab',
+        detail: 'Target +0.2 to +0.35 kg per week. If gaining faster, trim 150–200 kcal of rice/bread; if flat for 2 weeks, add 150 kcal.'
+      },
+      {
+        id: 'prep-sun',
+        title: 'Prep backpack load & Egyptian staples for Monday',
+        detail: 'Check next week’s progression target (+1 rep or +2 kg in backpack) and restock eggs, qareesh, chicken, and ful.'
+      },
+      {
+        id: 'sleep-sun',
+        title: '8+ hours sleep for Monday Day 1 Upper A',
+        detail: 'Full rest day — arrive at Monday’s session completely recovered.'
+      }
+    ],
+    exercises: []
   }
 ];
 
-export const WEEKLY_SPLIT_SCHEDULE = [
-  { day: 'Monday', label: 'Day 1: Upper A' },
-  { day: 'Tuesday', label: 'Day 2: Lower A + Core' },
-  { day: 'Wednesday', label: 'Rest / Light Walking' },
-  { day: 'Thursday', label: 'Day 4: Upper B' },
-  { day: 'Friday', label: 'Day 5: Lower B + Core' },
-  { day: 'Saturday', label: 'Rest / Light Walking' },
-  { day: 'Sunday', label: 'Full Rest' }
-];
+export const WEEKLY_SPLIT_SCHEDULE = WORKOUT_DAYS.map((d) => ({
+  day: d.weekdayLabel,
+  label: `${d.title}`
+}));
+
+export function getDayForCurrentWeekday(): WorkoutDayId {
+  // JS getDay(): 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
+  const map: Record<number, WorkoutDayId> = {
+    1: 'upper-a',
+    2: 'lower-a',
+    3: 'recovery-1',
+    4: 'upper-b',
+    5: 'lower-b',
+    6: 'recovery-2',
+    0: 'rest-sun'
+  };
+  return map[new Date().getDay()] ?? 'upper-a';
+}

@@ -1,11 +1,16 @@
 import { createClient } from '@supabase/supabase-js';
 import { AppState, DietDay, DietMode, ExerciseLog, MealEntry, ThemeMode, UserPreferences, WorkoutDayId, WorkoutLog } from '../types';
-import { createInitialState } from '../utils/storage';
+import { createInitialState, normalizeTheme } from '../utils/storage';
 
 const SUPABASE_URL =
   import.meta.env.VITE_SUPABASE_URL || 'https://ghivdknizrtdcykeuqkd.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY =
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_7maCt8H-M029p9igvvXs0Q_qjlx4IQ5';
+
+export function getRedirectUrl(): string {
+  if (typeof window === 'undefined') return 'https://zeinboulo.github.io/reclaim-coach/';
+  return `${window.location.origin}${window.location.pathname}`;
+}
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
@@ -114,7 +119,7 @@ export async function fetchCloudState(userId: string): Promise<AppState> {
           hasPullUpBar: profile.has_pull_up_bar,
           dietMode: profile.diet_mode,
           soundEnabled: profile.sound_enabled,
-          theme: profile.theme ?? 'christmas',
+          theme: normalizeTheme(profile.theme),
           ...(profile.custom_targets ? { customTargets: profile.custom_targets } : {})
         }
       : base.preferences,
@@ -130,7 +135,7 @@ export async function upsertProfile(userId: string, prefs: UserPreferences): Pro
       has_pull_up_bar: prefs.hasPullUpBar,
       diet_mode: prefs.dietMode,
       sound_enabled: prefs.soundEnabled,
-      theme: prefs.theme ?? 'christmas',
+      theme: normalizeTheme(prefs.theme),
       custom_targets: prefs.customTargets ?? null,
       updated_at: new Date().toISOString()
     },

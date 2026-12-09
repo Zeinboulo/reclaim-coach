@@ -73,11 +73,12 @@ export function HistoryView({ state, onDeleteWorkout }: HistoryViewProps) {
 
   return (
     <section>
-      <div className="page-header">
+      <div className="hero-banner">
         <div>
-          <h1 className="page-title">Productivity & Training History</h1>
-          <p className="page-desc">
-            Every completed workout, high-protein day, and creatine check-in lights up your 52-week consistency grid. Click any square to inspect that day.
+          <div className="hero-kicker">52-Week Productivity Ledger</div>
+          <h1 className="hero-title">Training & Diet History</h1>
+          <p className="hero-desc">
+            Every completed lifting session, recovery check-in, high-protein day, and creatine check-in lights up your GitHub-style consistency grid. Click any square to inspect that day.
           </p>
         </div>
       </div>
@@ -169,9 +170,9 @@ export function HistoryView({ state, onDeleteWorkout }: HistoryViewProps) {
             style={{
               marginTop: 14,
               padding: '12px 14px',
-              border: '1px solid var(--rule)',
+              border: '1px solid var(--border)',
               borderRadius: 8,
-              background: 'var(--paper)',
+              background: 'var(--surface-2)',
               display: 'flex',
               justifyContent: 'space-between',
               flexWrap: 'wrap',
@@ -213,19 +214,19 @@ export function HistoryView({ state, onDeleteWorkout }: HistoryViewProps) {
                     width={32}
                     height={barH}
                     rx={4}
-                    fill={bucket.sets > 0 ? '#1D4ED8' : '#E2E6EC'}
+                    fill={bucket.sets > 0 ? 'var(--accent)' : 'var(--heat-0)'}
                   />
                   <text
                     x={x + 16}
                     y={y - 5}
                     textAnchor="middle"
                     fontSize="10"
-                    fill="#111827"
+                    fill="var(--ink)"
                     fontWeight="700"
                   >
                     {bucket.sets}
                   </text>
-                  <text x={x + 16} y={138} textAnchor="middle" fontSize="10" fill="#4B5563">
+                  <text x={x + 16} y={138} textAnchor="middle" fontSize="10" fill="var(--muted)">
                     {bucket.label}
                   </text>
                 </g>
@@ -248,7 +249,7 @@ export function HistoryView({ state, onDeleteWorkout }: HistoryViewProps) {
               {state.workouts.map((w) => {
                 const open = expandedWorkoutId === w.id;
                 return (
-                  <div key={w.id} style={{ borderBottom: '1px solid var(--rule)' }}>
+                  <div key={w.id} style={{ borderBottom: '1px solid var(--border)' }}>
                     <div
                       style={{
                         padding: '12px 16px',

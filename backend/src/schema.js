@@ -16,7 +16,7 @@ export const ExerciseLogSchema = z.object({
 export const WorkoutLogSchema = z.object({
   id: z.string().min(1).max(120),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  dayId: z.enum(['upper-a', 'lower-a', 'upper-b', 'lower-b']),
+  dayId: z.enum(['upper-a', 'lower-a', 'recovery-1', 'upper-b', 'lower-b', 'recovery-2', 'rest-sun']),
   dayTitle: z.string().min(1).max(120),
   durationSeconds: z.number().int().min(0).max(86400),
   totalSets: z.number().int().min(0).max(300),

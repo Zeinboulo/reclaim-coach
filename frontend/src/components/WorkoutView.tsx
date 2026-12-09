@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Clock, ExternalLink, Plus, Timer, Trash2 } from 'lucide-react';
-import { EIGHT_WEEK_ROADMAP } from '../data/science';
+import { Check, CheckCircle2, Clock, ExternalLink, Plus, Timer, Trash2 } from 'lucide-react';
 import { WORKOUT_DAYS } from '../data/program';
+import { EIGHT_WEEK_ROADMAP } from '../data/science';
 import { ExerciseLog, SetLog, WorkoutDayId, WorkoutLog } from '../types';
 import { getTodayIso } from '../utils/heatmap';
 import { formatTime } from './RestTimer';
 
 interface WorkoutViewProps {
+  selectedDayId: WorkoutDayId;
+  onSelectDay: (dayId: WorkoutDayId) => void;
   hasPullUpBar: boolean;
   onTogglePullUpBar: (hasBar: boolean) => void;
   workouts: WorkoutLog[];
@@ -14,41 +16,38 @@ interface WorkoutViewProps {
   onStartRest: (seconds: number, exerciseName: string) => void;
 }
 
-const DAY_ORDER: WorkoutDayId[] = ['upper-a', 'lower-a', 'upper-b', 'lower-b'];
-
-function getRecommendedDayId(workouts: WorkoutLog[]): WorkoutDayId {
-  if (workouts.length === 0) return 'upper-a';
-  const latest = workouts[0];
-  const idx = DAY_ORDER.indexOf(latest.dayId);
-  return DAY_ORDER[(idx + 1) % DAY_ORDER.length];
-}
-
 export function WorkoutView({
+  selectedDayId,
+  onSelectDay,
   hasPullUpBar,
   onTogglePullUpBar,
   workouts,
   onSaveWorkout,
   onStartRest
 }: WorkoutViewProps) {
-  const recommendedDay = useMemo(() => getRecommendedDayId(workouts), [workouts]);
-  const [selectedDayId, setSelectedDayId] = useState<WorkoutDayId>(recommendedDay);
   const [sessionNotes, setSessionNotes] = useState('');
   const [elapsedSec, setElapsedSec] = useState(0);
   const [timerActive, setTimerActive] = useState(false);
   const [showRoadmap, setShowRoadmap] = useState(false);
+  const [recoveryChecked, setRecoveryChecked] = useState<Record<string, boolean>>({});
 
   const dayDef = useMemo(
     () => WORKOUT_DAYS.find((d) => d.id === selectedDayId) ?? WORKOUT_DAYS[0],
     [selectedDayId]
   );
 
+  const priorSession = useMemo(
+    () => workouts.find((w) => w.dayId === selectedDayId),
+    [workouts, selectedDayId]
+  );
+
   const buildDraftSets = (dayId: WorkoutDayId, usePullUpBar: boolean) => {
     const def = WORKOUT_DAYS.find((d) => d.id === dayId) ?? WORKOUT_DAYS[0];
-    const priorSession = workouts.find((w) => w.dayId === dayId);
+    const prior = workouts.find((w) => w.dayId === dayId);
     const draft: Record<string, SetLog[]> = {};
 
     for (const ex of def.exercises) {
-      const priorEx = priorSession?.exercises.find((e) => e.exerciseId === ex.id);
+      const priorEx = prior?.exercises.find((e) => e.exerciseId === ex.id);
       const minRepGuess = parseInt(ex.repRange, 10) || 10;
       const defaultLoad = !usePullUpBar && ex.requiresPullUpBar ? 16 : ex.defaultLoadKg;
 
@@ -74,6 +73,7 @@ export function WorkoutView({
     setElapsedSec(0);
     setTimerActive(false);
     setSessionNotes('');
+    setRecoveryChecked({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDayId, hasPullUpBar]);
 
@@ -144,7 +144,9 @@ export function WorkoutView({
 
   const removeSet = (exerciseId: string, setIndex: number) => {
     setSetsByExercise((prev) => {
-      const rows = (prev[exerciseId] || []).filter((_, i) => i !== setIndex).map((s, idx) => ({ ...s, setNumber: idx + 1 }));
+      const rows = (prev[exerciseId] || [])
+        .filter((_, i) => i !== setIndex)
+        .map((s, idx) => ({ ...s, setNumber: idx + 1 }));
       return { ...prev, [exerciseId]: rows };
     });
   };
@@ -199,284 +201,391 @@ export function WorkoutView({
     setSessionNotes('');
   };
 
+  const handleLogRecoveryDay = () => {
+    const tasks = dayDef.recoveryChecklist || [];
+    const doneTasks = tasks.filter((t) => recoveryChecked[t.id]);
+    const completedCount = doneTasks.length || tasks.length;
+
+    const log: WorkoutLog = {
+      id: `w-${Date.now()}`,
+      date: getTodayIso(),
+      dayId: dayDef.id,
+      dayTitle: dayDef.title,
+      durationSeconds: dayDef.estimatedMinutes * 60,
+      totalSets: completedCount,
+      totalReps: completedCount,
+      totalVolumeKg: 0,
+      notes:
+        sessionNotes.trim() ||
+        doneTasks.map((t) => t.title).join(' | ') ||
+        'Active recovery & mobility completed.',
+      exercises: [
+        {
+          exerciseId: dayDef.id,
+          name: dayDef.title,
+          sets: [
+            {
+              setNumber: 1,
+              loadKg: 0,
+              reps: completedCount,
+              completed: true
+            }
+          ]
+        }
+      ],
+      createdAt: new Date().toISOString()
+    };
+
+    onSaveWorkout(log);
+    setRecoveryChecked({});
+    setSessionNotes('');
+  };
+
   return (
     <section>
-      <div className="page-header">
+      <div className="hero-banner">
         <div>
-          <h1 className="page-title">Home Hypertrophy Split</h1>
-          <p className="page-desc">
-            4-day Upper/Lower program tuned for 2–6 kg dumbbells, a loaded backpack, and a pull-up bar. Checking a set starts the rest timer automatically.
+          <div className="hero-kicker">
+            Day {dayDef.dayNumber} · {dayDef.weekdayLabel} · ~{dayDef.estimatedMinutes} min
+          </div>
+          <h1 className="hero-title">{dayDef.title}</h1>
+          <p className="hero-desc">
+            {dayDef.subtitle}.{' '}
+            {dayDef.isRecoveryDay
+              ? 'Scheduled recovery day — hit your steps, mobility flow, protein, and sleep to grow stronger for your next lifting session.'
+              : 'Checking off any set automatically triggers your exercise rest timer.'}
           </p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={handleFinishSession}>
-          Finish session ({completedSetsCount}/{totalTargetSets} sets)
-        </button>
+
+        {!dayDef.isRecoveryDay ? (
+          <button type="button" className="btn btn-primary" onClick={handleFinishSession}>
+            Finish session ({completedSetsCount}/{totalTargetSets} sets)
+          </button>
+        ) : (
+          <button type="button" className="btn btn-primary" onClick={handleLogRecoveryDay}>
+            <CheckCircle2 size={16} />
+            <span>Log recovery day</span>
+          </button>
+        )}
       </div>
 
-      <div className="day-strip" role="tablist" aria-label="Workout split days">
+      <div className="week-strip" role="tablist" aria-label="Full 7-day weekly split">
         {WORKOUT_DAYS.map((day) => {
           const isActive = day.id === selectedDayId;
-          const isNext = day.id === recommendedDay;
           return (
             <button
               key={day.id}
               type="button"
               role="tab"
               aria-selected={isActive}
-              className={`day-card ${isActive ? 'active' : ''}`}
-              onClick={() => setSelectedDayId(day.id)}
+              className={`day-card ${day.isRecoveryDay ? 'is-recovery' : ''} ${isActive ? 'active' : ''}`}
+              onClick={() => onSelectDay(day.id)}
             >
               <div className="day-card-top">
-                <span className="day-card-title">{day.title}</span>
-                {isNext && <span className="day-card-badge">Next up</span>}
+                <span className="day-num tabular">
+                  Day {day.dayNumber} · {day.weekdayLabel}
+                </span>
+                {day.isRecoveryDay && <span className="day-card-badge">Rest</span>}
               </div>
+              <div className="day-card-title">{day.shortTitle}</div>
               <div className="day-card-sub">{day.subtitle}</div>
             </button>
           );
         })}
       </div>
 
-      <div className="session-progress-bar">
-        <div className="session-progress-meta tabular">
-          <span>Session progress: {completedSetsCount} / {totalTargetSets} sets completed</span>
-          <span>Live volume: {liveVolumeKg.toLocaleString()} kg</span>
-        </div>
-        <div className="progress-track">
-          <div className="progress-fill protein" style={{ transform: `scaleX(${sessionProgressRatio})` }} />
-        </div>
-      </div>
-
-      <div className="workout-toolbar">
-        <label className="toggle-label">
-          <input
-            type="checkbox"
-            checked={!hasPullUpBar}
-            onChange={(e) => onTogglePullUpBar(!e.target.checked)}
-          />
-          <span>No pull-up bar yet (use backpack & table/doorway alternatives)</span>
-        </label>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div className="session-clock tabular">
-            <Clock size={15} />
-            <span>{formatTime(elapsedSec)}</span>
-          </div>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setTimerActive((v) => !v)}>
-            {timerActive ? 'Pause clock' : 'Start clock'}
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowRoadmap((v) => !v)}>
-            {showRoadmap ? 'Hide 8-week roadmap' : '8-week roadmap'}
-          </button>
-        </div>
-      </div>
-
-      <div
-        className="intensity-banner"
-      >
-        <strong>Intensity rule:</strong> On your first 2 sets of an exercise, stop 1–2 reps before failure (form stays crisp). On your final set, push to technical failure (cannot complete another clean rep).
-
-        {showRoadmap && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginTop: 10 }}>
-            {EIGHT_WEEK_ROADMAP.map((item) => (
-              <div key={item.phase} style={{ background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 7, padding: '8px 10px', fontSize: 12.5 }}>
-                <div style={{ fontWeight: 700 }}>{item.phase}</div>
-                <div style={{ color: 'var(--muted)', marginTop: 2 }}>{item.focus}</div>
+      {dayDef.isRecoveryDay ? (
+        <div className="panel">
+          <div className="panel-header">
+            <div>
+              <h2 style={{ fontSize: 18 }}>Recovery & Mobility Checklist</h2>
+              <div style={{ fontSize: 13, color: 'var(--muted)' }}>
+                Muscle growth happens during recovery between lifting days. Check off today's habits and log it to your streak.
               </div>
-            ))}
+            </div>
           </div>
-        )}
-      </div>
-
-      <div className="exercise-list">
-        {dayDef.exercises.map((ex, idx) => {
-          const useAlt = !hasPullUpBar && ex.requiresPullUpBar && ex.noBarAlternative;
-          const title = useAlt ? ex.noBarAlternative!.name : ex.name;
-          const setupTip = useAlt ? ex.noBarAlternative!.equipmentSetup : ex.equipmentSetup;
-          const videoUrl = useAlt ? ex.noBarAlternative!.videoUrl : ex.videoUrl;
-          const videoCoach = useAlt ? ex.noBarAlternative!.videoCoach : ex.videoCoach;
-          const sets = setsByExercise[ex.id] || [];
-          const exDoneCount = sets.filter((s) => s.completed).length;
-          const allExDone = sets.length > 0 && exDoneCount === sets.length;
-
-          return (
-            <article key={ex.id} className={`exercise-card ${allExDone ? 'is-complete' : ''}`}>
-              <div className="exercise-head">
-                <div>
-                  <div className="exercise-name-row">
-                    <span className="exercise-index tabular">{idx + 1}</span>
-                    <h2 className="exercise-title">{title}</h2>
-                    <span className="muscle-tag">{ex.muscleGroup}</span>
-                    <span className={`exercise-done-pill tabular ${allExDone ? 'all-done' : ''}`}>
-                      {exDoneCount}/{sets.length} sets
-                    </span>
-                  </div>
-                  <div className="exercise-meta tabular">
-                    <span>Target: {ex.targetSets} sets × {ex.repRange}</span>
-                    <span>Effort: {ex.rirTarget}</span>
-                    <span>Rest: {ex.restSeconds}s</span>
-                  </div>
-                </div>
-
-                <div className="exercise-actions">
+          <div className="recovery-list">
+            {(dayDef.recoveryChecklist || []).map((item) => {
+              const checked = Boolean(recoveryChecked[item.id]);
+              return (
+                <div key={item.id} className={`recovery-row ${checked ? 'done' : ''}`}>
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => onStartRest(ex.restSeconds, title)}
+                    className={`check-btn ${checked ? 'done' : ''}`}
+                    aria-label={`Toggle ${item.title}`}
+                    onClick={() =>
+                      setRecoveryChecked((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
+                    }
                   >
-                    <Timer size={14} />
-                    <span>Start {ex.restSeconds}s rest</span>
+                    <Check size={16} />
                   </button>
-                  <a
-                    className="form-link"
-                    href={videoUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <ExternalLink size={14} />
-                    <span>Watch form ({videoCoach})</span>
-                  </a>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 15 }}>{item.title}</div>
+                    <div style={{ fontSize: 13.5, color: 'var(--muted)', marginTop: 3 }}>{item.detail}</div>
+                  </div>
                 </div>
-              </div>
-
-              <div className="cue-strip">
-                <div>
-                  <strong>Home setup:</strong> {setupTip}
-                </div>
-                <div>
-                  <strong>Progression rule:</strong> {ex.progressionRule}
-                </div>
-              </div>
-
-              <table className="set-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: 64 }}>Set</th>
-                    <th>{ex.loadLabel}</th>
-                    <th>Reps</th>
-                    <th style={{ width: 90 }}>Done</th>
-                    <th style={{ width: 52 }} aria-label="Remove set" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {sets.map((setRow, sIdx) => (
-                    <tr key={setRow.setNumber} className={setRow.completed ? 'set-done' : ''}>
-                      <td className="tabular" style={{ fontWeight: 700 }}>{setRow.setNumber}</td>
-                      <td>
-                        <input
-                          type="number"
-                          step="0.5"
-                          min="0"
-                          className="num-input"
-                          aria-label={`${title} set ${setRow.setNumber} load`}
-                          value={setRow.loadKg}
-                          onChange={(e) => updateSetField(ex.id, sIdx, 'loadKg', Number(e.target.value))}
-                        />
-                      </td>
-                      <td>
-                        <div className="rep-stepper">
-                          <button
-                            type="button"
-                            className="step-btn"
-                            aria-label={`Decrease ${title} set ${setRow.setNumber} reps`}
-                            onClick={() => updateSetField(ex.id, sIdx, 'reps', Math.max(0, setRow.reps - 1))}
-                          >
-                            -
-                          </button>
-                          <input
-                            type="number"
-                            step="1"
-                            min="0"
-                            className="num-input"
-                            aria-label={`${title} set ${setRow.setNumber} reps`}
-                            value={setRow.reps}
-                            onChange={(e) => updateSetField(ex.id, sIdx, 'reps', Number(e.target.value))}
-                          />
-                          <button
-                            type="button"
-                            className="step-btn"
-                            aria-label={`Increase ${title} set ${setRow.setNumber} reps`}
-                            onClick={() => updateSetField(ex.id, sIdx, 'reps', setRow.reps + 1)}
-                          >
-                            +
-                          </button>
-                        </div>
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className={`check-btn ${setRow.completed ? 'done' : ''}`}
-                          aria-label={`Mark set ${setRow.setNumber} complete`}
-                          onClick={() => toggleSetDone(ex.id, sIdx, ex.restSeconds, title)}
-                        >
-                          <Check size={16} />
-                        </button>
-                      </td>
-                      <td>
-                        {sets.length > 1 && (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            aria-label="Delete set"
-                            onClick={() => removeSet(ex.id, sIdx)}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <div style={{ padding: '8px 14px', borderTop: '1px solid var(--rule)' }}>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => addExtraSet(ex.id)}>
-                  <Plus size={14} />
-                  <span>Add set</span>
-                </button>
-              </div>
-            </article>
-          );
-        })}
-      </div>
-
-      <div className="panel panel-pad" style={{ marginTop: 18 }}>
-        <div className="field">
-          <label htmlFor="session-notes">Session notes (optional — pumps, joint feel, backpack load added)</label>
-          <textarea
-            id="session-notes"
-            className="input"
-            rows={2}
-            placeholder="e.g., Added 2 kg more in backpack for deficit push-ups; pull-up reps up by +2."
-            value={sessionNotes}
-            onChange={(e) => setSessionNotes(e.target.value)}
-          />
-        </div>
-        <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
-          <button type="button" className="btn btn-primary" onClick={handleFinishSession}>
-            Finish session ({completedSetsCount}/{totalTargetSets} sets)
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowRoadmap((v) => !v)}>
-            {showRoadmap ? 'Hide 8-week roadmap' : '8-week roadmap'}
-          </button>
-        </div>
-      </div>
-
-      <div
-        className="intensity-banner"
-      >
-        <strong>Intensity rule:</strong> On your first 2 sets of an exercise, stop 1–2 reps before failure (form stays crisp). On your final set, push to technical failure (cannot complete another clean rep).
-
-        {showRoadmap && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginTop: 10 }}>
-            {EIGHT_WEEK_ROADMAP.map((item) => (
-              <div key={item.phase} style={{ background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 7, padding: '8px 10px', fontSize: 12.5 }}>
-                <div style={{ fontWeight: 700 }}>{item.phase}</div>
-                <div style={{ color: 'var(--muted)', marginTop: 2 }}>{item.focus}</div>
-              </div>
-            ))}
+              );
+            })}
           </div>
-        )}
-      </div>
+          <div className="panel-pad" style={{ borderTop: '1px solid var(--border)' }}>
+            <div className="field">
+              <label htmlFor="recovery-notes">Recovery notes (optional — step count, energy, soreness)</label>
+              <input
+                id="recovery-notes"
+                className="input"
+                placeholder="e.g., 9,400 steps, shoulder mobility done, soreness fading."
+                value={sessionNotes}
+                onChange={(e) => setSessionNotes(e.target.value)}
+              />
+            </div>
+            <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
+              <button type="button" className="btn btn-primary" onClick={handleLogRecoveryDay}>
+                <CheckCircle2 size={16} />
+                <span>Log recovery day to history</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="session-progress-bar">
+            <div className="session-progress-meta tabular">
+              <span>
+                Session progress: {completedSetsCount} / {totalTargetSets} sets completed
+              </span>
+              <span>Live volume: {liveVolumeKg.toLocaleString()} kg</span>
+            </div>
+            <div className="progress-track">
+              <div className="progress-fill protein" style={{ transform: `scaleX(${sessionProgressRatio})` }} />
+            </div>
+          </div>
+
+          <div className="workout-toolbar">
+            <label className="toggle-label">
+              <input
+                type="checkbox"
+                checked={!hasPullUpBar}
+                onChange={(e) => onTogglePullUpBar(!e.target.checked)}
+              />
+              <span>No pull-up bar yet (use backpack & table/doorway alternatives)</span>
+            </label>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div className="session-clock tabular">
+                <Clock size={15} />
+                <span>{formatTime(elapsedSec)}</span>
+              </div>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setTimerActive((v) => !v)}>
+                {timerActive ? 'Pause clock' : 'Start clock'}
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowRoadmap((v) => !v)}>
+                {showRoadmap ? 'Hide 8-week roadmap' : '8-week roadmap'}
+              </button>
+            </div>
+          </div>
+
+          <div className="intensity-banner">
+            <strong>Intensity rule:</strong> On your first 2 sets of an exercise, stop 1–2 reps before failure (form stays crisp). On your final set, push to technical failure (cannot complete another clean rep).
+            {showRoadmap && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginTop: 12 }}>
+                {EIGHT_WEEK_ROADMAP.map((item) => (
+                  <div
+                    key={item.phase}
+                    style={{
+                      background: 'var(--surface)',
+                      border: '1px solid var(--border)',
+                      borderRadius: 8,
+                      padding: '9px 11px',
+                      fontSize: 12.5
+                    }}
+                  >
+                    <div style={{ fontWeight: 700 }}>{item.phase}</div>
+                    <div style={{ color: 'var(--muted)', marginTop: 2 }}>{item.focus}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="exercise-list">
+            {dayDef.exercises.map((ex, idx) => {
+              const useAlt = !hasPullUpBar && ex.requiresPullUpBar && ex.noBarAlternative;
+              const title = useAlt ? ex.noBarAlternative!.name : ex.name;
+              const setupTip = useAlt ? ex.noBarAlternative!.equipmentSetup : ex.equipmentSetup;
+              const videoUrl = useAlt ? ex.noBarAlternative!.videoUrl : ex.videoUrl;
+              const videoCoach = useAlt ? ex.noBarAlternative!.videoCoach : ex.videoCoach;
+              const sets = setsByExercise[ex.id] || [];
+              const exDoneCount = sets.filter((s) => s.completed).length;
+              const allExDone = sets.length > 0 && exDoneCount === sets.length;
+              const priorEx = priorSession?.exercises.find((e) => e.exerciseId === ex.id);
+
+              return (
+                <article key={ex.id} className={`exercise-card ${allExDone ? 'is-complete' : ''}`}>
+                  <div className="exercise-head">
+                    <div>
+                      <div className="exercise-name-row">
+                        <span className="exercise-index tabular">{idx + 1}</span>
+                        <h2 className="exercise-title">{title}</h2>
+                        <span className="muscle-tag">{ex.muscleGroup}</span>
+                        <span className={`exercise-done-pill tabular ${allExDone ? 'all-done' : ''}`}>
+                          {exDoneCount}/{sets.length} sets
+                        </span>
+                      </div>
+                      <div className="exercise-meta tabular">
+                        <span>
+                          Target: {ex.targetSets} sets × {ex.repRange}
+                        </span>
+                        <span>Effort: {ex.rirTarget}</span>
+                        <span>Rest: {ex.restSeconds}s</span>
+                      </div>
+                    </div>
+
+                    <div className="exercise-actions">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => onStartRest(ex.restSeconds, title)}
+                      >
+                        <Timer size={14} />
+                        <span>Start {ex.restSeconds}s rest</span>
+                      </button>
+                      <a className="form-link" href={videoUrl} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink size={14} />
+                        <span>Watch form ({videoCoach})</span>
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="cue-strip">
+                    <div>
+                      <strong>Home setup:</strong> {setupTip}
+                    </div>
+                    <div>
+                      <strong>Progression cue:</strong> {ex.progressionRule}
+                    </div>
+                  </div>
+
+                  <table className="set-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: 54 }}>Set</th>
+                        <th>Prev</th>
+                        <th>{ex.loadLabel}</th>
+                        <th>Reps</th>
+                        <th style={{ width: 64 }}>Done</th>
+                        <th style={{ width: 44 }} aria-label="Remove set" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sets.map((setRow, sIdx) => {
+                        const prev = priorEx?.sets[sIdx];
+                        return (
+                          <tr key={setRow.setNumber} className={setRow.completed ? 'set-done' : ''}>
+                            <td className="tabular" style={{ fontWeight: 700 }}>
+                              {setRow.setNumber}
+                            </td>
+                            <td className="tabular" style={{ fontSize: 12.5, color: 'var(--muted)' }}>
+                              {prev ? `${prev.loadKg}×${prev.reps}` : '—'}
+                            </td>
+                            <td>
+                              <input
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                className="num-input"
+                                aria-label={`${title} set ${setRow.setNumber} load`}
+                                value={setRow.loadKg}
+                                onChange={(e) => updateSetField(ex.id, sIdx, 'loadKg', Number(e.target.value))}
+                              />
+                            </td>
+                            <td>
+                              <div className="rep-stepper">
+                                <button
+                                  type="button"
+                                  className="step-btn"
+                                  aria-label={`Decrease ${title} set ${setRow.setNumber} reps`}
+                                  onClick={() => updateSetField(ex.id, sIdx, 'reps', Math.max(0, setRow.reps - 1))}
+                                >
+                                  -
+                                </button>
+                                <input
+                                  type="number"
+                                  step="1"
+                                  min="0"
+                                  className="num-input"
+                                  aria-label={`${title} set ${setRow.setNumber} reps`}
+                                  value={setRow.reps}
+                                  onChange={(e) => updateSetField(ex.id, sIdx, 'reps', Number(e.target.value))}
+                                />
+                                <button
+                                  type="button"
+                                  className="step-btn"
+                                  aria-label={`Increase ${title} set ${setRow.setNumber} reps`}
+                                  onClick={() => updateSetField(ex.id, sIdx, 'reps', setRow.reps + 1)}
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className={`check-btn ${setRow.completed ? 'done' : ''}`}
+                                aria-label={`Mark set ${setRow.setNumber} complete`}
+                                onClick={() => toggleSetDone(ex.id, sIdx, ex.restSeconds, title)}
+                              >
+                                <Check size={16} />
+                              </button>
+                            </td>
+                            <td>
+                              {sets.length > 1 && (
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  aria-label="Delete set"
+                                  onClick={() => removeSet(ex.id, sIdx)}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+
+                  <div style={{ padding: '8px 14px', borderTop: '1px solid var(--border)' }}>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => addExtraSet(ex.id)}>
+                      <Plus size={14} />
+                      <span>Add set</span>
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          <div className="panel panel-pad" style={{ marginTop: 18 }}>
+            <div className="field">
+              <label htmlFor="session-notes">Session notes (optional — pumps, joint feel, backpack load added)</label>
+              <textarea
+                id="session-notes"
+                className="input"
+                rows={2}
+                placeholder="e.g., Added 2 kg more in backpack for push-ups; pull-up reps up by +2."
+                value={sessionNotes}
+                onChange={(e) => setSessionNotes(e.target.value)}
+              />
+            </div>
+            <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
+              <button type="button" className="btn btn-primary" onClick={handleFinishSession}>
+                Finish session ({completedSetsCount}/{totalTargetSets} sets)
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </section>
   );
 }
