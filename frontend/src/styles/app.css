@@ -909,6 +909,16 @@ textarea:focus-visible {
 }
 
 /* Set Table & Steppers */
+.set-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-prev {
+  display: none;
+}
+
 .set-table {
   width: 100%;
   border-collapse: collapse;
@@ -1633,9 +1643,51 @@ textarea:focus-visible {
   .week-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .num-input {
-    width: 56px;
-    padding: 6px;
+  .col-prev {
+    display: none;
+  }
+  .mobile-prev {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    font-weight: 500;
+    margin-top: 2px;
+  }
+  .set-table th,
+  .set-table td {
+    padding: 8px 5px;
+  }
+  .set-table th:first-child,
+  .set-table td:first-child {
+    padding-left: 10px;
+  }
+  .set-table th:last-child,
+  .set-table td:last-child {
+    padding-right: 8px;
+  }
+  .set-table .num-input {
+    width: 50px;
+    padding: 6px 4px;
+    text-align: center;
+    font-size: 13.5px;
+  }
+  .rep-stepper {
+    gap: 3px;
+  }
+  .rep-stepper .num-input {
+    width: 42px;
+  }
+  .step-btn {
+    width: 26px;
+    height: 32px;
+    font-size: 14px;
+  }
+  .check-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .col-del .btn-sm {
+    padding: 4px;
   }
   .macro-grid {
     grid-template-columns: 1fr;

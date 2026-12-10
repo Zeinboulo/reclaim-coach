@@ -465,95 +465,102 @@ export function WorkoutView({
                     </div>
                   </div>
 
-                  <table className="set-table">
-                    <thead>
-                      <tr>
-                        <th style={{ width: 54 }}>Set</th>
-                        <th>Prev</th>
-                        <th>{ex.loadLabel}</th>
-                        <th>Reps</th>
-                        <th style={{ width: 64 }}>Done</th>
-                        <th style={{ width: 44 }} aria-label="Remove set" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sets.map((setRow, sIdx) => {
-                        const prev = priorEx?.sets[sIdx];
-                        return (
-                          <tr key={setRow.setNumber} className={setRow.completed ? 'set-done' : ''}>
-                            <td className="tabular" style={{ fontWeight: 700 }}>
-                              {setRow.setNumber}
-                            </td>
-                            <td className="tabular" style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-                              {prev ? `${prev.loadKg}×${prev.reps}` : '—'}
-                            </td>
-                            <td>
-                              <input
-                                type="number"
-                                step="0.5"
-                                min="0"
-                                className="num-input"
-                                aria-label={`${title} set ${setRow.setNumber} load`}
-                                value={setRow.loadKg}
-                                onChange={(e) => updateSetField(ex.id, sIdx, 'loadKg', Number(e.target.value))}
-                              />
-                            </td>
-                            <td>
-                              <div className="rep-stepper">
-                                <button
-                                  type="button"
-                                  className="step-btn"
-                                  aria-label={`Decrease ${title} set ${setRow.setNumber} reps`}
-                                  onClick={() => updateSetField(ex.id, sIdx, 'reps', Math.max(0, setRow.reps - 1))}
-                                >
-                                  -
-                                </button>
+                  <div className="set-table-wrap">
+                    <table className="set-table">
+                      <thead>
+                        <tr>
+                          <th className="col-set" style={{ width: 48 }}>Set</th>
+                          <th className="col-prev">Prev</th>
+                          <th>{ex.loadLabel}</th>
+                          <th>Reps</th>
+                          <th className="col-done" style={{ width: 54 }}>Done</th>
+                          <th className="col-del" style={{ width: 36 }} aria-label="Remove set" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sets.map((setRow, sIdx) => {
+                          const prev = priorEx?.sets[sIdx];
+                          return (
+                            <tr key={setRow.setNumber} className={setRow.completed ? 'set-done' : ''}>
+                              <td className="col-set tabular" style={{ fontWeight: 700 }}>
+                                <div>{setRow.setNumber}</div>
+                                {prev && (
+                                  <div className="mobile-prev">
+                                    {prev.loadKg}×{prev.reps}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="col-prev tabular" style={{ fontSize: 12.5, color: 'var(--muted)' }}>
+                                {prev ? `${prev.loadKg}×${prev.reps}` : '—'}
+                              </td>
+                              <td>
                                 <input
                                   type="number"
-                                  step="1"
+                                  step="0.5"
                                   min="0"
                                   className="num-input"
-                                  aria-label={`${title} set ${setRow.setNumber} reps`}
-                                  value={setRow.reps}
-                                  onChange={(e) => updateSetField(ex.id, sIdx, 'reps', Number(e.target.value))}
+                                  aria-label={`${title} set ${setRow.setNumber} load`}
+                                  value={setRow.loadKg}
+                                  onChange={(e) => updateSetField(ex.id, sIdx, 'loadKg', Number(e.target.value))}
                                 />
+                              </td>
+                              <td>
+                                <div className="rep-stepper">
+                                  <button
+                                    type="button"
+                                    className="step-btn"
+                                    aria-label={`Decrease ${title} set ${setRow.setNumber} reps`}
+                                    onClick={() => updateSetField(ex.id, sIdx, 'reps', Math.max(0, setRow.reps - 1))}
+                                  >
+                                    -
+                                  </button>
+                                  <input
+                                    type="number"
+                                    step="1"
+                                    min="0"
+                                    className="num-input"
+                                    aria-label={`${title} set ${setRow.setNumber} reps`}
+                                    value={setRow.reps}
+                                    onChange={(e) => updateSetField(ex.id, sIdx, 'reps', Number(e.target.value))}
+                                  />
+                                  <button
+                                    type="button"
+                                    className="step-btn"
+                                    aria-label={`Increase ${title} set ${setRow.setNumber} reps`}
+                                    onClick={() => updateSetField(ex.id, sIdx, 'reps', setRow.reps + 1)}
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              </td>
+                              <td className="col-done">
                                 <button
                                   type="button"
-                                  className="step-btn"
-                                  aria-label={`Increase ${title} set ${setRow.setNumber} reps`}
-                                  onClick={() => updateSetField(ex.id, sIdx, 'reps', setRow.reps + 1)}
+                                  className={`check-btn ${setRow.completed ? 'done' : ''}`}
+                                  aria-label={`Mark set ${setRow.setNumber} complete`}
+                                  onClick={() => toggleSetDone(ex.id, sIdx, ex.restSeconds, title)}
                                 >
-                                  +
+                                  <Check size={16} />
                                 </button>
-                              </div>
-                            </td>
-                            <td>
-                              <button
-                                type="button"
-                                className={`check-btn ${setRow.completed ? 'done' : ''}`}
-                                aria-label={`Mark set ${setRow.setNumber} complete`}
-                                onClick={() => toggleSetDone(ex.id, sIdx, ex.restSeconds, title)}
-                              >
-                                <Check size={16} />
-                              </button>
-                            </td>
-                            <td>
-                              {sets.length > 1 && (
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost btn-sm"
-                                  aria-label="Delete set"
-                                  onClick={() => removeSet(ex.id, sIdx)}
-                                >
-                                  <Trash2 size={14} />
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                              </td>
+                              <td className="col-del">
+                                {sets.length > 1 && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-sm"
+                                    aria-label="Delete set"
+                                    onClick={() => removeSet(ex.id, sIdx)}
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
 
                   <div style={{ padding: '8px 14px', borderTop: '1px solid var(--border)' }}>
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => addExtraSet(ex.id)}>
