@@ -1,13 +1,23 @@
-import { AppState, SyncConfig, ThemeMode } from '../types';
+import { AppState, AthleteOwner, SyncConfig, ThemeMode, WorkoutLog } from '../types';
 
 const STATE_KEY = 'reclaim_coach_state_v1';
 const SYNC_KEY = 'reclaim_coach_sync_v1';
 const GIST_FILENAME = 'reclaim-coach-history.json';
 
 export function normalizeTheme(raw?: string | null): ThemeMode {
+  if (raw === 'love' || raw === 'christmas') return 'love';
   if (raw === 'obsidian') return 'obsidian';
   if (raw === 'daylight' || raw === 'classic') return 'daylight';
   return 'winter';
+}
+
+export function toCloudTheme(theme?: ThemeMode): string {
+  const normalized = normalizeTheme(theme);
+  return normalized === 'love' ? 'christmas' : normalized;
+}
+
+export function getWorkoutOwner(workout: WorkoutLog): AthleteOwner {
+  return workout.id.startsWith('marwa-') || workout.dayTitle.startsWith('Marwa') ? 'marwa' : 'zein';
 }
 
 export function createInitialState(): AppState {
@@ -18,7 +28,7 @@ export function createInitialState(): AppState {
       hasPullUpBar: true,
       dietMode: 'regain',
       soundEnabled: true,
-      theme: 'winter'
+      theme: 'love'
     },
     workouts: [],
     dietDays: {}

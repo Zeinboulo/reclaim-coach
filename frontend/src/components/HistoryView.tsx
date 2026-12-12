@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, RefreshCw, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Heart, RefreshCw, Trash2 } from 'lucide-react';
 import { AppState, DayActivityMetric } from '../types';
 import { buildYearHeatmap } from '../utils/heatmap';
+import { getWorkoutOwner } from '../utils/storage';
 
 interface HistoryViewProps {
   state: AppState;
@@ -29,8 +30,37 @@ function describeLevel(level: DayActivityMetric['level']): string {
 }
 
 export function HistoryView({ state, isSignedIn, syncing, onRefreshSync, onDeleteWorkout }: HistoryViewProps) {
-  const { days, stats } = useMemo(() => buildYearHeatmap(state, 364), [state]);
-  const [selectedDay, setSelectedDay] = useState<DayActivityMetric>(() => days[days.length - 1]);
+  const [athleteFilter, setAthleteFilter] = useState<'all' | 'zein' | 'marwa'>('all');
+
+  const counts = useMemo(() => {
+    let zein = 0;
+    let marwa = 0;
+    for (const w of state.workouts) {
+      if (getWorkoutOwner(w) === 'marwa') marwa += 1;
+      else zein += 1;
+    }
+    return { all: state.workouts.length, zein, marwa };
+  }, [state.workouts]);
+
+  const filteredWorkouts = useMemo(() => {
+    if (athleteFilter === 'all') return state.workouts;
+    return state.workouts.filter((w) => getWorkoutOwner(w) === athleteFilter);
+  }, [state.workouts, athleteFilter]);
+
+  const filteredState = useMemo(
+    () => ({
+      ...state,
+      workouts: filteredWorkouts
+    }),
+    [state, filteredWorkouts]
+  );
+
+  const { days, stats } = useMemo(() => buildYearHeatmap(filteredState, 364), [filteredState]);
+  const [selectedDayDate, setSelectedDayDate] = useState<string>(() => days[days.length - 1]?.date ?? '');
+  const selectedDay = useMemo(
+    () => days.find((d) => d.date === selectedDayDate) ?? days[days.length - 1],
+    [days, selectedDayDate]
+  );
   const [expandedWorkoutId, setExpandedWorkoutId] = useState<string | null>(null);
 
   const monthMarkers = useMemo(() => {
@@ -60,7 +90,7 @@ export function HistoryView({ state, isSignedIn, syncing, onRefreshSync, onDelet
       const startIso = start.toISOString().slice(0, 10);
       const endIso = end.toISOString().slice(0, 10);
 
-      const sets = state.workouts
+      const sets = filteredWorkouts
         .filter((item) => item.date >= startIso && item.date <= endIso)
         .reduce((sum, item) => sum + item.totalSets, 0);
 
@@ -70,7 +100,7 @@ export function HistoryView({ state, isSignedIn, syncing, onRefreshSync, onDelet
       });
     }
     return buckets;
-  }, [state.workouts]);
+  }, [filteredWorkouts]);
 
   const maxWeeklySets = Math.max(20, ...weeklyVolume.map((b) => b.sets));
 
@@ -84,12 +114,38 @@ export function HistoryView({ state, isSignedIn, syncing, onRefreshSync, onDelet
             Every completed lifting session, recovery check-in, high-protein day, and creatine check-in lights up your GitHub-style consistency grid. Click any square to inspect that day.
           </p>
         </div>
-        {isSignedIn && (
-          <button type="button" className="btn btn-secondary" disabled={syncing} onClick={() => void onRefreshSync()}>
-            <RefreshCw size={15} />
-            <span>{syncing ? 'Syncing...' : 'Refresh sync'}</span>
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="filter-pills" role="group" aria-label="Filter history by partner">
+            <button
+              type="button"
+              className={`filter-pill ${athleteFilter === 'all' ? 'active' : ''}`}
+              onClick={() => setAthleteFilter('all')}
+            >
+              All ({counts.all})
+            </button>
+            <button
+              type="button"
+              className={`filter-pill ${athleteFilter === 'zein' ? 'active' : ''}`}
+              onClick={() => setAthleteFilter('zein')}
+            >
+              Zein ({counts.zein})
+            </button>
+            <button
+              type="button"
+              className={`filter-pill ${athleteFilter === 'marwa' ? 'active' : ''}`}
+              onClick={() => setAthleteFilter('marwa')}
+            >
+              <Heart size={11} />
+              <span>Marwa ({counts.marwa})</span>
+            </button>
+          </div>
+          {isSignedIn && (
+            <button type="button" className="btn btn-secondary" disabled={syncing} onClick={() => void onRefreshSync()}>
+              <RefreshCw size={15} />
+              <span>{syncing ? 'Syncing...' : 'Refresh sync'}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="kpi-strip">
@@ -163,7 +219,7 @@ export function HistoryView({ state, isSignedIn, syncing, onRefreshSync, onDelet
                   <button
                     key={day.date}
                     type="button"
-                    onClick={() => setSelectedDay(day)}
+                    onClick={() => setSelectedDayDate(day.date)}
                     className={`heat-cell heat-${day.level} ${isSelected ? 'selected' : ''}`}
                     title={`${day.date}: ${describeLevel(day.level)}`}
                     aria-label={`${day.date} level ${day.level}`}
@@ -246,17 +302,18 @@ export function HistoryView({ state, isSignedIn, syncing, onRefreshSync, onDelet
 
         <div className="panel">
           <div className="panel-header">
-            <h2 style={{ fontSize: 17 }}>Completed Sessions ({state.workouts.length})</h2>
+            <h2 style={{ fontSize: 17 }}>Completed Sessions ({filteredWorkouts.length})</h2>
           </div>
 
-          {state.workouts.length === 0 ? (
+          {filteredWorkouts.length === 0 ? (
             <div className="panel-pad" style={{ color: 'var(--muted)', fontSize: 14 }}>
-              No workouts logged yet. Complete a session on the Train tab and it will appear here and light up your heatmap.
+              No workouts logged yet for this view. Complete a session on Zein&apos;s Plan or Marwa&apos;s Tab and it will appear here and light up your heatmap.
             </div>
           ) : (
             <div>
-              {state.workouts.map((w) => {
+              {filteredWorkouts.map((w) => {
                 const open = expandedWorkoutId === w.id;
+                const owner = getWorkoutOwner(w);
                 return (
                   <div key={w.id} style={{ borderBottom: '1px solid var(--border)' }}>
                     <div
@@ -269,10 +326,17 @@ export function HistoryView({ state, isSignedIn, syncing, onRefreshSync, onDelet
                       }}
                     >
                       <div>
-                        <div style={{ fontWeight: 700, fontSize: 14.5 }}>
-                          {w.dayTitle} <span className="tabular" style={{ color: 'var(--muted)', fontWeight: 500 }}>({w.date})</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontWeight: 700, fontSize: 14.5 }}>
+                          <span className={`partner-pill ${owner}`}>
+                            {owner === 'marwa' && <Heart size={10} />}
+                            <span>{owner === 'marwa' ? 'Marwa · Gym' : 'Zein · Home'}</span>
+                          </span>
+                          <span>
+                            {w.dayTitle.replace(/^Marwa ·\s*/, '')}{' '}
+                            <span className="tabular" style={{ color: 'var(--muted)', fontWeight: 500 }}>({w.date})</span>
+                          </span>
                         </div>
-                        <div className="tabular" style={{ fontSize: 12.5, color: 'var(--muted)' }}>
+                        <div className="tabular" style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 3 }}>
                           {w.totalSets} sets | {w.totalReps} reps | {w.totalVolumeKg} kg volume | {Math.round(w.durationSeconds / 60)} min
                         </div>
                       </div>

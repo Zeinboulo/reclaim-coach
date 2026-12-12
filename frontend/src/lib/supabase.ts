@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { AppState, DietDay, DietMode, ExerciseLog, MealEntry, ThemeMode, UserPreferences, WorkoutDayId, WorkoutLog } from '../types';
-import { createInitialState, normalizeTheme } from '../utils/storage';
+import { createInitialState, normalizeTheme, toCloudTheme } from '../utils/storage';
 
 const SUPABASE_URL =
   import.meta.env.VITE_SUPABASE_URL || 'https://ghivdknizrtdcykeuqkd.supabase.co';
@@ -135,7 +135,7 @@ export async function upsertProfile(userId: string, prefs: UserPreferences): Pro
       has_pull_up_bar: prefs.hasPullUpBar,
       diet_mode: prefs.dietMode,
       sound_enabled: prefs.soundEnabled,
-      theme: normalizeTheme(prefs.theme),
+      theme: toCloudTheme(prefs.theme),
       custom_targets: prefs.customTargets ?? null,
       updated_at: new Date().toISOString()
     },

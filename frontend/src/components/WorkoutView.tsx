@@ -4,6 +4,7 @@ import { WORKOUT_DAYS } from '../data/program';
 import { EIGHT_WEEK_ROADMAP } from '../data/science';
 import { ExerciseLog, SetLog, WorkoutDayId, WorkoutLog } from '../types';
 import { getTodayIso } from '../utils/heatmap';
+import { getWorkoutOwner } from '../utils/storage';
 import { formatTime } from './RestTimer';
 
 interface WorkoutViewProps {
@@ -37,13 +38,13 @@ export function WorkoutView({
   );
 
   const priorSession = useMemo(
-    () => workouts.find((w) => w.dayId === selectedDayId),
+    () => workouts.find((w) => getWorkoutOwner(w) === 'zein' && w.dayId === selectedDayId),
     [workouts, selectedDayId]
   );
 
   const buildDraftSets = (dayId: WorkoutDayId, usePullUpBar: boolean) => {
     const def = WORKOUT_DAYS.find((d) => d.id === dayId) ?? WORKOUT_DAYS[0];
-    const prior = workouts.find((w) => w.dayId === dayId);
+    const prior = workouts.find((w) => getWorkoutOwner(w) === 'zein' && w.dayId === dayId);
     const draft: Record<string, SetLog[]> = {};
 
     for (const ex of def.exercises) {

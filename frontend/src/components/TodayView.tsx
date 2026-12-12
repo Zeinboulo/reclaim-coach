@@ -1,18 +1,21 @@
 import { useMemo } from 'react';
-import { ArrowRight, CheckCircle2, Flame, Snowflake } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Flame, Heart, Snowflake } from 'lucide-react';
 import { DIET_TARGETS } from '../data/diet';
+import { getMarwaDayForCurrentWeekday } from '../data/marwaProgram';
 import { getDayForCurrentWeekday, WORKOUT_DAYS } from '../data/program';
 import { AppState, ThemeMode, WorkoutDayId } from '../types';
 import { buildYearHeatmap, getMacroTotals, getTodayIso } from '../utils/heatmap';
+import { getWorkoutOwner } from '../utils/storage';
 
 interface TodayViewProps {
   state: AppState;
   theme: ThemeMode;
   onStartDay: (dayId: WorkoutDayId) => void;
-  onGoToTab: (tab: 'today' | 'workout' | 'diet' | 'history' | 'science') => void;
+  onStartMarwaDay: (dayId: WorkoutDayId) => void;
+  onGoToTab: (tab: 'today' | 'workout' | 'marwa' | 'diet' | 'history' | 'science') => void;
 }
 
-export function TodayView({ state, theme, onStartDay, onGoToTab }: TodayViewProps) {
+export function TodayView({ state, theme, onStartDay, onStartMarwaDay, onGoToTab }: TodayViewProps) {
   const todayIso = getTodayIso();
   const todayDayId = getDayForCurrentWeekday();
   const todayPlan = useMemo(
@@ -24,7 +27,7 @@ export function TodayView({ state, theme, onStartDay, onGoToTab }: TodayViewProp
   const todayDiet = state.dietDays[todayIso];
   const macros = getMacroTotals(todayDiet);
   const targets = state.preferences.customTargets ?? DIET_TARGETS[todayDiet?.mode ?? state.preferences.dietMode].targets;
-  const todayWorkouts = state.workouts.filter((w) => w.date === todayIso);
+  const todayWorkouts = state.workouts.filter((w) => w.date === todayIso && getWorkoutOwner(w) === 'zein');
   const todayDone = todayWorkouts.length > 0;
 
   // Check which split days were completed in the last 7 days
@@ -37,9 +40,20 @@ export function TodayView({ state, theme, onStartDay, onGoToTab }: TodayViewProp
   const doneThisWeek = useMemo(() => {
     const set = new Set<WorkoutDayId>();
     for (const w of state.workouts) {
-      if (w.date >= weekStart) set.add(w.dayId);
+      if (w.date >= weekStart && getWorkoutOwner(w) === 'zein') set.add(w.dayId);
     }
     return set;
+  }, [state.workouts, weekStart]);
+
+  const coupleSummary = useMemo(() => {
+    const zeinAll = state.workouts.filter((w) => getWorkoutOwner(w) === 'zein');
+    const marwaAll = state.workouts.filter((w) => getWorkoutOwner(w) === 'marwa');
+    return {
+      zeinWeek: zeinAll.filter((w) => w.date >= weekStart).length,
+      marwaWeek: marwaAll.filter((w) => w.date >= weekStart).length,
+      zeinLatest: zeinAll[0] || null,
+      marwaLatest: marwaAll[0] || null
+    };
   }, [state.workouts, weekStart]);
 
   const waterL = ((todayDiet?.waterMl ?? 0) / 1000).toFixed(1);
@@ -49,7 +63,7 @@ export function TodayView({ state, theme, onStartDay, onGoToTab }: TodayViewProp
       <div className="hero-banner">
         <div>
           <div className="hero-kicker">
-            {theme === 'winter' ? <Snowflake size={13} /> : <Flame size={13} />}
+            {theme === 'love' ? <Heart size={13} /> : theme === 'winter' ? <Snowflake size={13} /> : <Flame size={13} />}
             <span>
               {todayPlan.weekdayLabel} — Day {todayPlan.dayNumber} of 7
             </span>
@@ -114,6 +128,67 @@ export function TodayView({ state, theme, onStartDay, onGoToTab }: TodayViewProp
             {stats.totalWorkouts} sessions · {stats.latestBodyweightKg} kg BW
           </div>
         </button>
+      </div>
+
+      <div className="panel panel-pad" style={{ marginBottom: 18 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+          <div>
+            <h2 style={{ fontSize: 18 }}>Zein &amp; Marwa · Weekly Partner Check-In</h2>
+            <div style={{ fontSize: 13, color: 'var(--muted)' }}>
+              Both of your logged workouts sync together so you can encourage each other and track consistency.
+            </div>
+          </div>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onGoToTab('history')}>
+            Shared history
+          </button>
+        </div>
+
+        <div className="couple-strip" style={{ marginBottom: 0 }}>
+          <div className="couple-card">
+            <div className="couple-card-head">
+              <span className="partner-pill zein">Zein · Home</span>
+              <span className="tabular" style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>
+                {coupleSummary.zeinWeek} logged this week
+              </span>
+            </div>
+            <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 6 }}>
+              {coupleSummary.zeinLatest
+                ? `${coupleSummary.zeinLatest.dayTitle} (${coupleSummary.zeinLatest.date})`
+                : 'No workout logged yet'}
+            </div>
+            <div style={{ marginTop: 10 }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => onStartDay(todayDayId)}>
+                Open Zein&apos;s Workout
+              </button>
+            </div>
+          </div>
+
+          <div className="couple-card">
+            <div className="couple-card-head">
+              <span className="partner-pill marwa">
+                <Heart size={11} />
+                <span>Marwa · Gym</span>
+              </span>
+              <span className="tabular" style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>
+                {coupleSummary.marwaWeek} logged this week
+              </span>
+            </div>
+            <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 6 }}>
+              {coupleSummary.marwaLatest
+                ? `${coupleSummary.marwaLatest.dayTitle.replace(/^Marwa ·\s*/, '')} (${coupleSummary.marwaLatest.date})`
+                : 'Ready for Day 1 at the gym'}
+            </div>
+            <div style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => onStartMarwaDay(getMarwaDayForCurrentWeekday())}
+              >
+                Open Marwa&apos;s Tab
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div className="panel panel-pad" style={{ marginBottom: 18 }}>

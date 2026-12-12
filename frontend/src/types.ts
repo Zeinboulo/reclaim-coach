@@ -9,7 +9,9 @@ export type WorkoutDayId =
 
 export type DietMode = 'regain' | 'recomp';
 
-export type ThemeMode = 'winter' | 'obsidian' | 'daylight';
+export type ThemeMode = 'love' | 'winter' | 'obsidian' | 'daylight';
+
+export type AthleteOwner = 'zein' | 'marwa';
 
 export interface ExerciseDefinition {
   id: string;

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, BookOpen, Cloud, Dumbbell, Home, Moon, Snowflake, Sun, Utensils } from 'lucide-react';
+import { Activity, BookOpen, Cloud, Dumbbell, Heart, Home, Moon, Snowflake, Sparkles, Sun, Utensils } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import { DietView } from './components/DietView';
 import { HistoryView } from './components/HistoryView';
+import { MarwaView } from './components/MarwaView';
 import { RestTimer } from './components/RestTimer';
 import { ScienceView } from './components/ScienceView';
 import { SyncModal } from './components/SyncModal';
 import { TodayView } from './components/TodayView';
 import { WorkoutView } from './components/WorkoutView';
+import { getMarwaDayForCurrentWeekday } from './data/marwaProgram';
 import { getDayForCurrentWeekday } from './data/program';
 import {
   deleteCloudWorkout,
@@ -32,7 +34,18 @@ import {
   saveSyncConfig
 } from './utils/storage';
 
-type TabId = 'today' | 'workout' | 'diet' | 'history' | 'science';
+type TabId = 'today' | 'workout' | 'marwa' | 'diet' | 'history' | 'science';
+
+const LOVE_EMBERS = [
+  { left: '8%', size: 8, duration: '14s', delay: '-2s' },
+  { left: '19%', size: 10, duration: '18s', delay: '-7s' },
+  { left: '30%', size: 7, duration: '15s', delay: '-11s' },
+  { left: '42%', size: 9, duration: '19s', delay: '-4s' },
+  { left: '54%', size: 8, duration: '16s', delay: '-9s' },
+  { left: '66%', size: 11, duration: '20s', delay: '-3s' },
+  { left: '78%', size: 7, duration: '15s', delay: '-12s' },
+  { left: '89%', size: 9, duration: '17s', delay: '-6s' }
+];
 
 const SNOWFLAKES = [
   { left: '6%', size: 5, duration: '15s', delay: '-2s' },
@@ -52,6 +65,7 @@ const SNOWFLAKES = [
 export function App() {
   const [tab, setTab] = useState<TabId>('today');
   const [selectedDayId, setSelectedDayId] = useState<WorkoutDayId>(() => getDayForCurrentWeekday());
+  const [marwaDayId, setMarwaDayId] = useState<WorkoutDayId>(() => getMarwaDayForCurrentWeekday());
   const [state, setState] = useState<AppState>(() => loadLocalState());
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -134,7 +148,7 @@ export function App() {
 
   const handleSelectTab = (nextTab: TabId) => {
     setTab(nextTab);
-    if ((nextTab === 'today' || nextTab === 'history' || nextTab === 'diet') && Date.now() - lastPullRef.current >= 5000) {
+    if ((nextTab === 'today' || nextTab === 'history' || nextTab === 'diet' || nextTab === 'marwa') && Date.now() - lastPullRef.current >= 5000) {
       void supabase.auth.getSession().then(({ data }) => {
         const sessionUser = data.session?.user;
         if (sessionUser) {
@@ -319,16 +333,18 @@ export function App() {
       (uid, next) => upsertProfile(uid, next.preferences)
     );
     const label =
-      nextTheme === 'winter'
-        ? 'Christmas Winter Night theme'
-        : nextTheme === 'obsidian'
-          ? 'Obsidian Dark theme'
-          : 'Daylight Ledger theme';
+      nextTheme === 'love'
+        ? 'Love Cozy theme'
+        : nextTheme === 'winter'
+          ? 'Christmas Winter Night theme'
+          : nextTheme === 'obsidian'
+            ? 'Obsidian Dark theme'
+            : 'Daylight Ledger theme';
     showToast(`${label} enabled.`);
   };
 
   const handleCycleTheme = () => {
-    const order: ThemeMode[] = ['winter', 'obsidian', 'daylight'];
+    const order: ThemeMode[] = ['love', 'winter', 'obsidian', 'daylight'];
     const next = order[(order.indexOf(activeTheme) + 1) % order.length];
     handleSetTheme(next);
   };
@@ -343,6 +359,11 @@ export function App() {
   const handleStartDay = (dayId: WorkoutDayId) => {
     setSelectedDayId(dayId);
     setTab('workout');
+  };
+
+  const handleStartMarwaDay = (dayId: WorkoutDayId) => {
+    setMarwaDayId(dayId);
+    setTab('marwa');
   };
 
   const handleSaveWorkout = async (log: WorkoutLog) => {
@@ -441,16 +462,35 @@ export function App() {
   const syncDotClass = syncError ? 'error' : syncing ? 'syncing' : !isCloudConnected ? 'local' : '';
   const syncLabel = user ? user.email || 'Cloud synced' : syncConfig.mode !== 'local' ? 'Synced' : 'Sign in to sync';
 
-  const navItems: Array<{ id: TabId; label: string; badge?: string; Icon: typeof Home }> = [
-    { id: 'today', label: 'Today', Icon: Home },
-    { id: 'workout', label: 'Workout', badge: '7d', Icon: Dumbbell },
-    { id: 'diet', label: 'Diet', Icon: Utensils },
-    { id: 'history', label: 'History', badge: state.workouts.length ? String(state.workouts.length) : undefined, Icon: Activity },
-    { id: 'science', label: 'Coach', Icon: BookOpen }
+  const navItems: Array<{ id: TabId; label: string; mobileLabel: string; badge?: string; Icon: typeof Home }> = [
+    { id: 'today', label: 'Today', mobileLabel: 'Today', Icon: Home },
+    { id: 'workout', label: "Zein's Plan", mobileLabel: 'Zein', badge: 'Home', Icon: Dumbbell },
+    { id: 'marwa', label: "Marwa's Tab", mobileLabel: 'Marwa', badge: 'Gym', Icon: Sparkles },
+    { id: 'diet', label: 'Diet', mobileLabel: 'Diet', Icon: Utensils },
+    { id: 'history', label: 'History', mobileLabel: 'History', badge: state.workouts.length ? String(state.workouts.length) : undefined, Icon: Activity },
+    { id: 'science', label: 'Coach', mobileLabel: 'Coach', Icon: BookOpen }
   ];
 
   return (
     <div className="studio-shell" data-theme={activeTheme}>
+      {activeTheme === 'love' && (
+        <div className="love-layer" aria-hidden="true">
+          {LOVE_EMBERS.map((ember, i) => (
+            <span
+              key={i}
+              className="love-ember"
+              style={{
+                left: ember.left,
+                width: ember.size,
+                height: ember.size,
+                animationDuration: ember.duration,
+                animationDelay: ember.delay
+              }}
+            />
+          ))}
+        </div>
+      )}
+
       {activeTheme === 'winter' && (
         <div className="snow-layer" aria-hidden="true">
           {SNOWFLAKES.map((flake, i) => (
@@ -482,9 +522,10 @@ export function App() {
             <div>
               <div className="brand-name">
                 <span>Reclaim</span>
+                {activeTheme === 'love' && <span className="season-pill">Cozy ♥</span>}
                 {activeTheme === 'winter' && <span className="season-pill">Winter</span>}
               </div>
-              <div className="brand-sub">178 cm / 75 kg Studio</div>
+              <div className="brand-sub">Zein &amp; Marwa Studio</div>
             </div>
           </div>
 
@@ -508,6 +549,14 @@ export function App() {
 
         <div className="sidebar-footer">
           <div className="theme-switcher" role="group" aria-label="Theme mode">
+            <button
+              type="button"
+              className={`theme-pill ${activeTheme === 'love' ? 'active' : ''}`}
+              onClick={() => handleSetTheme('love')}
+            >
+              <Heart size={12} />
+              <span>Love</span>
+            </button>
             <button
               type="button"
               className={`theme-pill ${activeTheme === 'winter' ? 'active' : ''}`}
@@ -555,13 +604,22 @@ export function App() {
           </div>
           <div className="brand-name" style={{ fontSize: 17 }}>
             <span>Reclaim</span>
+            {activeTheme === 'love' && <span className="season-pill">Cozy ♥</span>}
             {activeTheme === 'winter' && <span className="season-pill">Winter</span>}
           </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
           <button type="button" className="btn btn-secondary btn-sm" onClick={handleCycleTheme} aria-label="Cycle theme">
-            {activeTheme === 'winter' ? <Snowflake size={14} /> : activeTheme === 'obsidian' ? <Moon size={14} /> : <Sun size={14} />}
+            {activeTheme === 'love' ? (
+              <Heart size={14} />
+            ) : activeTheme === 'winter' ? (
+              <Snowflake size={14} />
+            ) : activeTheme === 'obsidian' ? (
+              <Moon size={14} />
+            ) : (
+              <Sun size={14} />
+            )}
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSyncOpen(true)}>
             <span className={`sync-dot ${syncDotClass}`} />
@@ -577,6 +635,7 @@ export function App() {
               state={state}
               theme={activeTheme}
               onStartDay={handleStartDay}
+              onStartMarwaDay={handleStartMarwaDay}
               onGoToTab={handleSelectTab}
             />
           )}
@@ -590,6 +649,22 @@ export function App() {
               workouts={state.workouts}
               onSaveWorkout={handleSaveWorkout}
               onStartRest={handleStartRest}
+            />
+          )}
+
+          {tab === 'marwa' && (
+            <MarwaView
+              selectedDayId={marwaDayId}
+              onSelectDay={setMarwaDayId}
+              workouts={state.workouts}
+              onSaveWorkout={handleSaveWorkout}
+              onStartRest={handleStartRest}
+              onGoToHistory={() => handleSelectTab('history')}
+              isSignedIn={Boolean(user)}
+              syncing={syncing}
+              onRefreshSync={async () => {
+                if (user) await syncWithSupabase(user.id, true);
+              }}
             />
           )}
 
@@ -637,15 +712,15 @@ export function App() {
       />
 
       <nav className="mobile-nav" aria-label="Mobile navigation">
-        {navItems.map(({ id, label, Icon }) => (
+        {navItems.map(({ id, mobileLabel, Icon }) => (
           <button
             key={id}
             type="button"
             className={`mobile-nav-tab ${tab === id ? 'active' : ''}`}
             onClick={() => handleSelectTab(id)}
           >
-            <Icon size={18} />
-            <span>{label}</span>
+            <Icon size={17} />
+            <span>{mobileLabel}</span>
           </button>
         ))}
       </nav>

@@ -50,6 +50,7 @@ export const PreferencesSchema = z.object({
   hasPullUpBar: z.boolean().default(true),
   dietMode: z.enum(['regain', 'recomp']).default('regain'),
   soundEnabled: z.boolean().default(true),
+  theme: z.enum(['love', 'winter', 'obsidian', 'daylight', 'christmas', 'classic']).optional(),
   customTargets: z.object({
     calories: z.number().int().min(1000).max(8000),
     proteinG: z.number().int().min(40).max(500),
