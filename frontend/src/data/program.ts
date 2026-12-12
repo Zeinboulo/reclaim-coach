@@ -37,14 +37,14 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'BW + Bag (kg)',
         equipmentSetup: 'Overhand grip at shoulder width on doorway or wall pull-up bar. Full stretch at bottom, chest toward bar.',
         progressionRule: 'Use slow negatives if under 6 reps; add backpack above 12.',
-        videoUrl: 'https://www.youtube.com/watch?v=f2JDJV0AnyY',
-        videoCoach: 'Jeff Nippard',
+        videoUrl: 'https://www.youtube.com/watch?v=eGo4IYlbE5g',
+        videoCoach: 'Calisthenicmovement',
         requiresPullUpBar: true,
         noBarAlternative: {
           name: 'Towel / Table Inverted Rows (Overhand)',
           equipmentSetup: 'Under a sturdy table or bedsheet knotted over a closed door until your pull-up bar arrives.',
-          videoUrl: 'https://www.youtube.com/results?search_query=Calisthenicmovement+inverted+row+tutorial',
-          videoCoach: 'Calisthenicmovement'
+          videoUrl: 'https://www.youtube.com/watch?v=rloXYB8M3vU',
+          videoCoach: 'Antranik'
         }
       },
       {
@@ -59,8 +59,8 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'Backpack (kg)',
         equipmentSetup: 'Elevate feet on bed or chair, keep elbows tucked ~45° and lower chest gently toward floor.',
         progressionRule: 'Targets upper chest and front delts; pause 1 sec at bottom.',
-        videoUrl: 'https://www.youtube.com/watch?v=IODxDxX7oi4',
-        videoCoach: 'Calisthenicmovement'
+        videoUrl: 'https://www.youtube.com/watch?v=SKPab2YC8BE',
+        videoCoach: 'Form Demo'
       },
       {
         id: 'bodyweight-inverted-rows',
@@ -74,8 +74,8 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'Backpack (kg)',
         equipmentSetup: 'Under a sturdy table or using a bedsheet/straps hung from your pull-up bar. Keep body rigid like a plank.',
         progressionRule: 'Pull chest to bar/edge; squeeze shoulder blades for 1 sec.',
-        videoUrl: 'https://www.youtube.com/results?search_query=Calisthenicmovement+inverted+row+tutorial',
-        videoCoach: 'Calisthenicmovement'
+        videoUrl: 'https://www.youtube.com/watch?v=hXTc1mDnZCw',
+        videoCoach: 'Form Demo'
       },
       {
         id: 'db-lateral-raises-2kg',
@@ -89,8 +89,8 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'Per Hand (kg)',
         equipmentSetup: 'Start with 2 kg dumbbells for strict 20–30 rep sets; add extra 2 kg plates (up to 6 kg/hand) as you progress.',
         progressionRule: 'Strict form, no swinging, 2-sec pause at top until burn.',
-        videoUrl: 'https://www.youtube.com/results?search_query=Jeff+Nippard+dumbbell+lateral+raise+form',
-        videoCoach: 'Jeff Nippard'
+        videoUrl: 'https://www.youtube.com/watch?v=3VcKaXpzqRo',
+        videoCoach: 'Form Demo'
       }
     ]
   },
@@ -115,8 +115,8 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'Backpack + DBs (kg)',
         equipmentSetup: 'Rear laces on bed/chair. Load backpack with 2 kg dumbbells, filled 1.5 L water bottles, or books.',
         progressionRule: 'Wear loaded backpack; drop knee deep, drive through front heel.',
-        videoUrl: 'https://www.youtube.com/results?search_query=Squat+University+Bulgarian+split+squat+tutorial',
-        videoCoach: 'Squat University'
+        videoUrl: 'https://www.youtube.com/watch?v=2C-uNgKwPLE',
+        videoCoach: 'Form Demo'
       },
       {
         id: 'single-leg-glute-bridge',
@@ -130,8 +130,8 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'Lap Bag (kg)',
         equipmentSetup: 'Upper back braced on couch edge, drive through planted heel until torso and thigh align.',
         progressionRule: 'Hold 2 sec at full hip extension; rest backpack on lap.',
-        videoUrl: 'https://www.youtube.com/results?search_query=Squat+University+single+leg+hip+thrust',
-        videoCoach: 'Squat University'
+        videoUrl: 'https://www.youtube.com/watch?v=AVAXhy6pl7o',
+        videoCoach: 'Form Demo'
       },
       {
         id: 'tempo-bodyweight-squats',
@@ -145,8 +145,8 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'Backpack (kg)',
         equipmentSetup: 'Elevate heels slightly on a thin book if ankle mobility is tight; keep tension on quads without resting at lockout.',
         progressionRule: '3-sec descent, 1-sec bottom pause, explosive stand.',
-        videoUrl: 'https://www.youtube.com/results?search_query=Renaissance+Periodization+heel+elevated+squat',
-        videoCoach: 'Renaissance Periodization'
+        videoUrl: 'https://www.youtube.com/watch?v=aclHkVaku9U',
+        videoCoach: 'Form Demo'
       },
       {
         id: 'single-leg-calf-raise-a',
@@ -160,8 +160,8 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'DB + Bag (kg)',
         equipmentSetup: 'Ball of foot on a step or thick book, knee straight, light hand balance on wall.',
         progressionRule: 'Full stretch at bottom, 2-sec squeeze at top.',
-        videoUrl: 'https://www.youtube.com/results?search_query=Jeff+Nippard+standing+calf+raise+stretch',
-        videoCoach: 'Jeff Nippard'
+        videoUrl: 'https://www.youtube.com/watch?v=gwLzBJYoWlI',
+        videoCoach: 'Form Demo'
       },
       {
         id: 'hanging-leg-raise',
@@ -175,14 +175,14 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'Added Load (kg)',
         equipmentSetup: 'Hang steady from pull-up bar; tilt pelvis upward toward ribs instead of swinging.',
         progressionRule: 'Curl pelvis upward; avoid swinging.',
-        videoUrl: 'https://www.youtube.com/results?search_query=Athlean+X+hanging+leg+raise+pelvic+tilt',
-        videoCoach: 'Athlean-X',
+        videoUrl: 'https://www.youtube.com/watch?v=hdng3Nm1x_E',
+        videoCoach: 'Form Demo',
         requiresPullUpBar: true,
         noBarAlternative: {
           name: 'Floor Reverse Crunches',
           equipmentSetup: 'Lie flat, brace hands against a heavy chair/couch behind head, and curl hips off the floor smoothly.',
-          videoUrl: 'https://www.youtube.com/results?search_query=Athlean+X+reverse+crunch+tutorial',
-          videoCoach: 'Athlean-X'
+          videoUrl: 'https://www.youtube.com/watch?v=Pr1ieGZ5atk',
+          videoCoach: 'Form Demo'
         }
       }
     ]
@@ -241,14 +241,14 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'BW + Bag (kg)',
         equipmentSetup: 'Palms facing you at shoulder width on the pull-up bar.',
         progressionRule: 'Heavy biceps and lower-lat builder; full dead hang each rep.',
-        videoUrl: 'https://www.youtube.com/watch?v=f2JDJV0AnyY',
-        videoCoach: 'Jeff Nippard',
+        videoUrl: 'https://www.youtube.com/watch?v=brhRXlOhsAM',
+        videoCoach: 'Form Demo',
         requiresPullUpBar: true,
         noBarAlternative: {
           name: 'Underhand Heavy Backpack Rows',
           equipmentSetup: 'Load backpack + all 2 kg dumbbells; hinge 45° with palms forward and row toward lower ribs.',
-          videoUrl: 'https://www.youtube.com/results?search_query=Jeff+Nippard+bent+over+row+form',
-          videoCoach: 'Jeff Nippard'
+          videoUrl: 'https://www.youtube.com/watch?v=9efgcAjQe7E',
+          videoCoach: 'Form Demo'
         }
       },
       {
@@ -278,8 +278,8 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'Backpack (kg)',
         equipmentSetup: 'Hands close together beneath mid-chest (or use two sturdy chairs for dips).',
         progressionRule: 'Keep elbows tucked to overload triceps and inner chest.',
-        videoUrl: 'https://www.youtube.com/results?search_query=Athlean+X+diamond+push+up+form',
-        videoCoach: 'Athlean-X'
+        videoUrl: 'https://www.youtube.com/watch?v=J0DnG1_S92I',
+        videoCoach: 'Form Demo'
       },
       {
         id: 'towel-doorframe-rows',
@@ -293,8 +293,8 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'Backpack (kg)',
         equipmentSetup: 'Loop a towel around your pull-up bar/doorframe or row beneath a sturdy table edge.',
         progressionRule: 'Drive elbows back toward hips; slow 3-sec negative.',
-        videoUrl: 'https://www.youtube.com/results?search_query=Calisthenicmovement+inverted+row+tutorial',
-        videoCoach: 'Calisthenicmovement'
+        videoUrl: 'https://www.youtube.com/watch?v=rloXYB8M3vU',
+        videoCoach: 'Antranik'
       },
       {
         id: 'rear-delt-flyes-2kg',
@@ -308,8 +308,8 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'Per Hand (kg)',
         equipmentSetup: 'Hinge torso parallel to floor; use 2 kg dumbbells for clean 20–30 rep sets (scale to 4–6 kg/hand later).',
         progressionRule: 'Hinge at hips, lift with pinkies up, 1-sec hold at top.',
-        videoUrl: 'https://www.youtube.com/results?search_query=Renaissance+Periodization+rear+delt+fly',
-        videoCoach: 'Renaissance Periodization'
+        videoUrl: 'https://www.youtube.com/watch?v=ttvfGg9d76c',
+        videoCoach: 'Form Demo'
       }
     ]
   },
@@ -334,8 +334,8 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'Added Load (kg)',
         equipmentSetup: 'Lie on smooth tile/wood wearing socks or heels on a towel; keep hips bridged off the floor throughout.',
         progressionRule: 'Bridge hips up, slide heels out slowly, curl back in.',
-        videoUrl: 'https://www.youtube.com/results?search_query=Athlean+X+sliding+towel+hamstring+curl',
-        videoCoach: 'Athlean-X'
+        videoUrl: 'https://www.youtube.com/results?search_query=towel+sliding+hamstring+leg+curl+form',
+        videoCoach: 'YouTube Search'
       },
       {
         id: 'reverse-lunges',
@@ -349,8 +349,8 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'Backpack + DBs (kg)',
         equipmentSetup: 'Wear loaded backpack and hold 2–6 kg dumbbells at your sides; tap rear knee softly to floor.',
         progressionRule: 'Step back smoothly, keep torso slightly leaned forward.',
-        videoUrl: 'https://www.youtube.com/results?search_query=Squat+University+reverse+lunge+mechanics',
-        videoCoach: 'Squat University'
+        videoUrl: 'https://www.youtube.com/watch?v=xrPteyQLGAo',
+        videoCoach: 'Form Demo'
       },
       {
         id: 'single-leg-rdl',
@@ -364,8 +364,8 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'Loaded Bag (kg)',
         equipmentSetup: 'Hold a heavy loaded backpack by its top handle; lightly tap a wall with free hand if needed for balance.',
         progressionRule: 'Hinge hips back with slight knee bend until hamstring stretches.',
-        videoUrl: 'https://www.youtube.com/results?search_query=Squat+University+single+leg+RDL+tutorial',
-        videoCoach: 'Squat University'
+        videoUrl: 'https://www.youtube.com/watch?v=7j-2w4-P14I',
+        videoCoach: 'Form Demo'
       },
       {
         id: 'single-leg-calf-raise-b',
@@ -379,8 +379,8 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'DB + Bag (kg)',
         equipmentSetup: 'Step or thick book edge, full bottom stretch, straight knee.',
         progressionRule: "Match or beat Tuesday's reps.",
-        videoUrl: 'https://www.youtube.com/results?search_query=Jeff+Nippard+standing+calf+raise+stretch',
-        videoCoach: 'Jeff Nippard'
+        videoUrl: 'https://www.youtube.com/watch?v=gwLzBJYoWlI',
+        videoCoach: 'Form Demo'
       },
       {
         id: 'hollow-body-plank',
@@ -394,8 +394,8 @@ export const WORKOUT_DAYS: WorkoutDayDefinition[] = [
         loadLabel: 'Added Load (kg)',
         equipmentSetup: 'Lie on back, tuck knees slightly if needed so lower back stays glued to floor. Enter seconds held in the Reps box.',
         progressionRule: 'Press lower back flat into the floor; brace hard.',
-        videoUrl: 'https://www.youtube.com/results?search_query=Calisthenicmovement+hollow+body+hold+tutorial',
-        videoCoach: 'Calisthenicmovement'
+        videoUrl: 'https://www.youtube.com/watch?v=LlDNef_Ztsc',
+        videoCoach: 'Form Demo'
       }
     ]
   },

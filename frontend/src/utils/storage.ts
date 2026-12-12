@@ -65,6 +65,18 @@ export function saveSyncConfig(config: SyncConfig): void {
   localStorage.setItem(SYNC_KEY, JSON.stringify(config));
 }
 
+function scoreDietDay(day: AppState['dietDays'][string] | undefined): number {
+  if (!day) return -1;
+  const eatenCount = (day.meals || []).filter((m) => m.eaten).length;
+  return (
+    eatenCount * 10 +
+    (day.creatineTaken ? 5 : 0) +
+    (day.waterMl > 0 ? 2 : 0) +
+    (day.bodyweightKg !== null ? 2 : 0) +
+    (day.meals?.length || 0) * 0.1
+  );
+}
+
 export function mergeStates(localState: AppState, remoteState: AppState): AppState {
   const workoutMap = new Map<string, AppState['workouts'][number]>();
   for (const w of remoteState.workouts || []) workoutMap.set(w.id, w);
@@ -75,9 +87,28 @@ export function mergeStates(localState: AppState, remoteState: AppState): AppSta
   );
 
   const localNewer = localState.updatedAt >= remoteState.updatedAt;
-  const mergedDiet = localNewer
-    ? { ...(remoteState.dietDays || {}), ...(localState.dietDays || {}) }
-    : { ...(localState.dietDays || {}), ...(remoteState.dietDays || {}) };
+  const allDates = new Set([
+    ...Object.keys(remoteState.dietDays || {}),
+    ...Object.keys(localState.dietDays || {})
+  ]);
+  const mergedDiet: AppState['dietDays'] = {};
+  for (const date of allDates) {
+    const l = localState.dietDays?.[date];
+    const r = remoteState.dietDays?.[date];
+    if (l && !r) {
+      mergedDiet[date] = l;
+    } else if (r && !l) {
+      mergedDiet[date] = r;
+    } else if (l && r) {
+      const lScore = scoreDietDay(l);
+      const rScore = scoreDietDay(r);
+      if (lScore !== rScore) {
+        mergedDiet[date] = lScore > rScore ? l : r;
+      } else {
+        mergedDiet[date] = localNewer ? l : r;
+      }
+    }
+  }
 
   return {
     version: 1,

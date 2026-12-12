@@ -63,6 +63,7 @@ export function App() {
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const lastPullRef = useRef<number>(0);
 
   // Rest timer state
   const [restTotal, setRestTotal] = useState(90);
@@ -77,12 +78,16 @@ export function App() {
 
   const syncWithSupabase = useCallback(
     async (userId: string, notify = false) => {
+      lastPullRef.current = Date.now();
       setSyncing(true);
       setSyncError(null);
       try {
         const remote = await fetchCloudState(userId);
         const merged = mergeStates(stateRef.current, remote);
-        const stamped: AppState = { ...merged, updatedAt: new Date().toISOString() };
+        const stamped: AppState = {
+          ...merged,
+          updatedAt: merged.updatedAt || new Date().toISOString()
+        };
         setState(stamped);
         saveLocalState(stamped);
         await syncMergedStateToCloud(userId, stamped);
@@ -93,13 +98,52 @@ export function App() {
         });
         if (notify) showToast('Synced with Supabase cloud.');
       } catch (err) {
-        setSyncError(err instanceof Error ? err.message : 'Supabase sync failed');
+        const msg = err instanceof Error ? err.message : 'Supabase sync failed';
+        setSyncError(msg);
+        if (notify) showToast(`Cloud sync error: ${msg}`);
       } finally {
         setSyncing(false);
       }
     },
     [showToast]
   );
+
+  // Auto-pull latest workouts/diet whenever user returns to the phone/PWA tab or regains connection
+  useEffect(() => {
+    const maybePull = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (Date.now() - lastPullRef.current < 5000) return;
+      void supabase.auth.getSession().then(({ data }) => {
+        const sessionUser = data.session?.user;
+        if (sessionUser) {
+          setUser(sessionUser);
+          void syncWithSupabase(sessionUser.id, false);
+        }
+      });
+    };
+
+    window.addEventListener('focus', maybePull);
+    window.addEventListener('online', maybePull);
+    document.addEventListener('visibilitychange', maybePull);
+    return () => {
+      window.removeEventListener('focus', maybePull);
+      window.removeEventListener('online', maybePull);
+      document.removeEventListener('visibilitychange', maybePull);
+    };
+  }, [syncWithSupabase]);
+
+  const handleSelectTab = (nextTab: TabId) => {
+    setTab(nextTab);
+    if ((nextTab === 'today' || nextTab === 'history' || nextTab === 'diet') && Date.now() - lastPullRef.current >= 5000) {
+      void supabase.auth.getSession().then(({ data }) => {
+        const sessionUser = data.session?.user;
+        if (sessionUser) {
+          setUser(sessionUser);
+          void syncWithSupabase(sessionUser.id, false);
+        }
+      });
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -135,7 +179,7 @@ export function App() {
     async (
       updater: (prev: AppState) => AppState,
       cloudOp?: (userId: string, nextState: AppState) => Promise<void>
-    ) => {
+    ): Promise<{ synced: boolean; signedIn: boolean; error?: string }> => {
       const nextSnapshot: AppState = {
         ...updater(stateRef.current),
         updatedAt: new Date().toISOString()
@@ -143,19 +187,30 @@ export function App() {
       setState(nextSnapshot);
       saveLocalState(nextSnapshot);
 
-      if (user && cloudOp) {
+      let activeUser = user;
+      if (!activeUser) {
+        const { data } = await supabase.auth.getSession();
+        if (data.session?.user) {
+          activeUser = data.session.user;
+          setUser(activeUser);
+        }
+      }
+
+      if (activeUser && cloudOp) {
         try {
-          await cloudOp(user.id, nextSnapshot);
+          await cloudOp(activeUser.id, nextSnapshot);
           setSyncConfig((prev) => {
             const nextCfg = { ...prev, lastSyncedAt: new Date().toISOString() };
             saveSyncConfig(nextCfg);
             return nextCfg;
           });
           setSyncError(null);
+          return { synced: true, signedIn: true };
         } catch (err) {
-          setSyncError(err instanceof Error ? err.message : 'Cloud write failed');
+          const msg = err instanceof Error ? err.message : 'Cloud write failed';
+          setSyncError(msg);
+          return { synced: false, signedIn: true, error: msg };
         }
-        return;
       }
 
       if (syncConfig.mode === 'gist' && syncConfig.gistToken) {
@@ -165,8 +220,11 @@ export function App() {
           setSyncConfig(updatedCfg);
           saveSyncConfig(updatedCfg);
           setSyncError(null);
+          return { synced: true, signedIn: true };
         } catch (err) {
-          setSyncError(err instanceof Error ? err.message : 'Gist sync failed');
+          const msg = err instanceof Error ? err.message : 'Gist sync failed';
+          setSyncError(msg);
+          return { synced: false, signedIn: true, error: msg };
         }
       } else if (syncConfig.mode === 'backend' && syncConfig.backendUrl) {
         try {
@@ -175,10 +233,15 @@ export function App() {
           setSyncConfig(updatedCfg);
           saveSyncConfig(updatedCfg);
           setSyncError(null);
+          return { synced: true, signedIn: true };
         } catch (err) {
-          setSyncError(err instanceof Error ? err.message : 'Backend sync failed');
+          const msg = err instanceof Error ? err.message : 'Backend sync failed';
+          setSyncError(msg);
+          return { synced: false, signedIn: true, error: msg };
         }
       }
+
+      return { synced: false, signedIn: false };
     },
     [user, syncConfig]
   );
@@ -282,15 +345,21 @@ export function App() {
     setTab('workout');
   };
 
-  const handleSaveWorkout = (log: WorkoutLog) => {
-    void persistState(
+  const handleSaveWorkout = async (log: WorkoutLog) => {
+    const res = await persistState(
       (prev) => ({
         ...prev,
         workouts: [log, ...prev.workouts]
       }),
       (uid) => upsertWorkout(uid, log)
     );
-    showToast(`${log.dayTitle} logged.`);
+    if (res.synced) {
+      showToast(`${log.dayTitle} logged & synced to cloud.`);
+    } else if (res.error) {
+      showToast(`Saved locally — cloud sync error: ${res.error}`);
+    } else {
+      showToast(`${log.dayTitle} saved on this device only. Sign in to sync.`);
+    }
     setTab('history');
   };
 
@@ -425,7 +494,7 @@ export function App() {
                 key={id}
                 type="button"
                 className={`side-nav-btn ${tab === id ? 'active' : ''}`}
-                onClick={() => setTab(id)}
+                onClick={() => handleSelectTab(id)}
               >
                 <span className="side-nav-btn-left">
                   <Icon size={16} />
@@ -508,7 +577,7 @@ export function App() {
               state={state}
               theme={activeTheme}
               onStartDay={handleStartDay}
-              onGoToTab={setTab}
+              onGoToTab={handleSelectTab}
             />
           )}
 
@@ -536,7 +605,15 @@ export function App() {
           )}
 
           {tab === 'history' && (
-            <HistoryView state={state} onDeleteWorkout={handleDeleteWorkout} />
+            <HistoryView
+              state={state}
+              isSignedIn={Boolean(user)}
+              syncing={syncing}
+              onRefreshSync={async () => {
+                if (user) await syncWithSupabase(user.id, true);
+              }}
+              onDeleteWorkout={handleDeleteWorkout}
+            />
           )}
 
           {tab === 'science' && <ScienceView />}
@@ -565,7 +642,7 @@ export function App() {
             key={id}
             type="button"
             className={`mobile-nav-tab ${tab === id ? 'active' : ''}`}
-            onClick={() => setTab(id)}
+            onClick={() => handleSelectTab(id)}
           >
             <Icon size={18} />
             <span>{label}</span>

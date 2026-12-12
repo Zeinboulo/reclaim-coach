@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, RefreshCw, Trash2 } from 'lucide-react';
 import { AppState, DayActivityMetric } from '../types';
 import { buildYearHeatmap } from '../utils/heatmap';
 
 interface HistoryViewProps {
   state: AppState;
+  isSignedIn: boolean;
+  syncing: boolean;
+  onRefreshSync: () => Promise<void>;
   onDeleteWorkout: (id: string) => void;
 }
 
@@ -25,7 +28,7 @@ function describeLevel(level: DayActivityMetric['level']): string {
   }
 }
 
-export function HistoryView({ state, onDeleteWorkout }: HistoryViewProps) {
+export function HistoryView({ state, isSignedIn, syncing, onRefreshSync, onDeleteWorkout }: HistoryViewProps) {
   const { days, stats } = useMemo(() => buildYearHeatmap(state, 364), [state]);
   const [selectedDay, setSelectedDay] = useState<DayActivityMetric>(() => days[days.length - 1]);
   const [expandedWorkoutId, setExpandedWorkoutId] = useState<string | null>(null);
@@ -81,6 +84,12 @@ export function HistoryView({ state, onDeleteWorkout }: HistoryViewProps) {
             Every completed lifting session, recovery check-in, high-protein day, and creatine check-in lights up your GitHub-style consistency grid. Click any square to inspect that day.
           </p>
         </div>
+        {isSignedIn && (
+          <button type="button" className="btn btn-secondary" disabled={syncing} onClick={() => void onRefreshSync()}>
+            <RefreshCw size={15} />
+            <span>{syncing ? 'Syncing...' : 'Refresh sync'}</span>
+          </button>
+        )}
       </div>
 
       <div className="kpi-strip">
